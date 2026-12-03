@@ -267,6 +267,7 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   gap:clamp(16px,5vw,80px);
 }
 .game-fullscreen .person{
+  position:relative;
   height:min(76vh,820px);
   min-height:0;
   display:flex;
@@ -277,14 +278,25 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   padding:clamp(18px,4vh,48px) 16px;
 }
 .game-fullscreen .portrait{
-  width:min(40vh,38vw,480px);
-  aspect-ratio:3 / 4;
-  border-radius:18px;
-  max-width:100%;
-  flex:0 0 auto;
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  max-width:none;
+  border-radius:16px;
+  font-size:clamp(3rem,10vw,8rem);
+}
+.game-fullscreen .person h2,
+.game-fullscreen .person strong{
+  position:relative;
+  z-index:1;
+  padding:6px 14px;
+  border-radius:10px;
+  background:#0b221bc9;
+  text-shadow:0 2px 5px #000;
 }
 .game-fullscreen .person h2{font-size:clamp(1rem,2vw,1.5rem)}
-.game-fullscreen .person strong{font-size:clamp(1.15rem,3vw,2.5rem)}
+.game-fullscreen .person strong{font-size:clamp(1.15rem,3vw,2.5rem);margin-top:auto;align-self:stretch;text-align:center}
 .game-fullscreen .gift{font-size:clamp(2rem,5vw,4rem)}
 .game-fullscreen .status{font-size:clamp(.95rem,1.6vw,1.2rem);margin:clamp(12px,2vh,24px) 0}
 .game-fullscreen #fullscreen-start{font-size:1rem;padding:8px 16px}
