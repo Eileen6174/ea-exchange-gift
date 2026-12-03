@@ -412,6 +412,7 @@ function updatePhoto() {
   byId('remove-photo').hidden = !photo;
 }
 
+function checkedValues(id) {
   return Array.from(byId(id).querySelectorAll('input:checked'), item => item.value);
 }
 
