@@ -431,7 +431,7 @@ function placeCropSelection() {
 
 function setCropForZoom(zoom, centerX = 0.5, centerY = 0.5) {
   const image = byId('crop-image');
-  const ratio = 4 / 5;
+  const ratio = 1;
   const imageRatio = image.naturalWidth / image.naturalHeight;
   const baseWidth = imageRatio >= ratio ? ratio * image.naturalHeight : image.naturalWidth;
   const baseHeight = imageRatio >= ratio ? image.naturalHeight : image.naturalWidth / ratio;
@@ -495,7 +495,7 @@ byId('apply-crop').onclick = () => {
   const image = byId('crop-image');
   const canvas = document.createElement('canvas');
   canvas.width = 600;
-  canvas.height = 750;
+  canvas.height = 600;
   canvas.getContext('2d').drawImage(image,
     cropBox.x * image.naturalWidth, cropBox.y * image.naturalHeight,
     cropBox.width * image.naturalWidth, cropBox.height * image.naturalHeight,
