@@ -6,18 +6,20 @@
 <title>Gift Circle</title>
 <link rel="stylesheet" href="style.css">
 <script defer src="app.js"></script>
-<header class="top"><div class="brand"><span aria-hidden="true">🎁</span> Gift Circle</div><nav aria-label="Main navigation"><button id="game-tab" aria-pressed="true">Gift Draw</button><button id="settings-tab" aria-pressed="false">Settings</button></nav></header>
+<header class="top"><div class="brand"><span aria-hidden="true">🎁</span> Gift Circle</div><nav aria-label="Main navigation"><button id="game-tab" aria-pressed="true">Gift Draw</button><button id="settings-tab" aria-pressed="false">Settings</button><button id="fullscreen-tab">Full screen</button></nav></header>
 <main>
   <section id="game">
-    <div class="intro"><h1>Gift Exchange</h1><p>Each recipient becomes the next gift giver.</p></div>
+    <button id="exit-fullscreen" hidden>Exit full screen</button>
+    <div class="intro"><div class="holiday-trim" aria-hidden="true">✦ ❄ ✦</div><h1>Christmas Gift Exchange</h1><p>Each recipient becomes the next gift giver.</p></div>
     <div class="board">
       <div class="progress"><span id="count"></span><progress id="progress" value="0" max="1" aria-label="Draw progress"></progress></div>
-      <div class="stage">
+      <div class="stage" id="stage">
         <article class="person"><h2>Gift Giver</h2><div id="giver-photo" class="portrait"></div><strong id="giver-name"></strong></article>
         <div class="gift" aria-hidden="true">🎁</div>
         <article class="person"><h2>Gift Recipient</h2><div id="recipient-photo" class="portrait"></div><strong id="recipient-name"></strong></article>
       </div>
       <p id="game-status" class="status" role="status"></p>
+      <p id="fullscreen-hint" hidden></p>
       <label id="first-player-field" hidden>First gift giver
         <select id="first-player"></select>
       </label>
@@ -26,7 +28,7 @@
     <div id="results" class="panel" hidden><h2>Gift pairings</h2><ol id="pairings"></ol></div>
   </section>
   <section id="settings" hidden>
-    <div class="intro"><h1>Settings</h1><p>Add names, photos, and recipient exclusions.</p></div>
+    <div class="intro"><h1>Settings</h1><p>Manage players, family groups, and recipient exclusions.</p></div>
     <div class="panel"><div class="section-head"><h2>Players <span id="player-count"></span></h2><button class="primary" id="add">Add player</button></div><div id="players"></div></div>
   </section>
   <p id="storage-status" role="status"></p>
@@ -35,9 +37,12 @@
   <form id="player-form">
     <h2 id="editor-title"></h2>
     <label>Player name <input id="player-name" required maxlength="60" autocomplete="off"></label>
+    <label>Family group <input id="family-group" maxlength="60" list="family-options" autocomplete="off" placeholder="Choose or enter a group"></label>
+    <datalist id="family-options"></datalist>
     <label>Player photo <input id="player-photo" type="file" accept="image/*"></label>
     <div class="photo-tools"><div id="photo-preview" class="small portrait"></div><button type="button" id="remove-photo">Remove photo</button></div>
-    <fieldset><legend>Excluded recipients</legend><p>This player cannot give a gift to the players you select.</p><div id="exclusions"></div></fieldset>
+    <fieldset><legend>Excluded people</legend><div id="exclusions"></div></fieldset>
+    <fieldset><legend>Excluded family groups</legend><p>Everyone in a selected group is excluded for this giver.</p><div id="family-exclusions"></div></fieldset>
     <p id="editor-status" role="status"></p>
     <div class="dialog-actions"><button type="button" id="cancel">Cancel</button><button class="primary" id="save">Save player</button></div>
   </form>

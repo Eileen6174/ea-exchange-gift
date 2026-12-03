@@ -17,6 +17,7 @@ let photo = '';
 let photoRequest = 0;
 let gameMessage = '';
 let firstPlayerId = '';
+let fullScreen = false;
 if (round && !round.order && round.turn !== players.length) {
   round = null;
   gameMessage = 'Choose the first gift giver to start a new draw with the updated turn order.';
@@ -42,7 +43,21 @@ function shuffled(items) {
 }
 
 function eligible(giver, recipient) {
-  return giver.id !== recipient.id && !giver.excludes.includes(recipient.id);
+  const family = familyKey(recipient.family);
+  return giver.id !== recipient.id && !giver.excludes.includes(recipient.id) &&
+    (!family || !giver.excludedFamilies?.includes(family));
+}
+
+function familyKey(name = '') {
+  return name.trim().toLowerCase();
+}
+
+function familyGroups() {
+  const groups = new Map();
+  for (const { family } of players) {
+    if (family) groups.set(familyKey(family), family);
+  }
+  return groups;
 }
 
 function findOrder(group, first) {
@@ -119,6 +134,7 @@ function renderGame() {
   action.disabled = spinning || (canSelectFirst && !firstPlayerId);
   action.textContent = completed ? 'Start a new draw' : hasReveal ? (count === total ? 'Finish draw' : `Continue with ${recipient.name}`) :
     round ? 'Spin to reveal' : total < 2 ? 'Go to Settings' : 'Start draw';
+  renderFullScreenControls();
 
   byId('results').hidden = !completed;
   if (completed) {
@@ -129,6 +145,34 @@ function renderGame() {
       return item;
     }));
   }
+}
+
+function renderFullScreenControls() {
+  const stage = byId('stage');
+  const hint = byId('fullscreen-hint');
+  const active = fullScreen && round && round.turn < players.length;
+  hint.hidden = !fullScreen;
+  if (active) {
+    stage.setAttribute('role', 'button');
+    stage.setAttribute('aria-label', `${byId('giver-name').textContent} giving to ${byId('recipient-name').textContent}. ${byId('action').textContent}`);
+    stage.setAttribute('aria-disabled', String(spinning));
+    stage.tabIndex = 0;
+    hint.textContent = spinning ? '' : `Tap the game board to ${byId('action').textContent.toLowerCase()}.`;
+  } else {
+    stage.removeAttribute('role');
+    stage.removeAttribute('aria-label');
+    stage.removeAttribute('aria-disabled');
+    stage.removeAttribute('tabindex');
+    hint.textContent = round ? '' : 'Exit full screen to choose the first gift giver and start the draw.';
+  }
+}
+
+function showFullScreen(active) {
+  fullScreen = active;
+  document.body.classList.toggle('game-fullscreen', active);
+  byId('exit-fullscreen').hidden = !active;
+  renderFullScreenControls();
+  byId(active ? 'exit-fullscreen' : 'fullscreen-tab').focus();
 }
 
 function showSettings(open) {
@@ -162,6 +206,7 @@ function spin() {
   byId('action').disabled = true;
   byId('action').textContent = 'Drawing…';
   byId('game-status').textContent = 'Drawing a recipient…';
+  renderFullScreenControls();
   const duration = 15000;
   const started = performance.now();
   let frame = 0;
@@ -214,6 +259,7 @@ byId('action').onclick = () => {
 
 function renderPlayers() {
   byId('player-count').textContent = `(${players.length})`;
+  const groups = familyGroups();
   const rows = players.map(player => {
     const row = document.createElement('div');
     row.className = 'player';
@@ -224,10 +270,17 @@ function renderPlayers() {
     info.className = 'player-info';
     const name = document.createElement('strong');
     name.textContent = player.name;
+    const family = document.createElement('p');
+    family.textContent = player.family ? `Family group · ${player.family}` : 'No family group';
     const exclusions = document.createElement('p');
     const names = players.filter(other => player.excludes.includes(other.id)).map(other => other.name);
     exclusions.textContent = names.length ? `Excludes ${names.join(', ')}` : 'No exclusions';
-    info.append(name, exclusions);
+    const excludedGroups = (player.excludedFamilies ?? []).map(key => groups.get(key) ?? key);
+    if (excludedGroups.length) {
+      exclusions.textContent = [names.length ? `People · ${names.join(', ')}` : '',
+        `Excluded groups · ${excludedGroups.join(', ')}`].filter(Boolean).join(' | ');
+    }
+    info.append(name, family, exclusions);
     const edit = document.createElement('button');
     edit.textContent = 'Edit';
     edit.setAttribute('aria-label', `Edit ${player.name}`);
@@ -266,6 +319,31 @@ function updatePhoto() {
   byId('remove-photo').hidden = !photo;
 }
 
+function checkedValues(id) {
+  return Array.from(byId(id).querySelectorAll('input:checked'), item => item.value);
+}
+
+function exclusionChoice(value, name, checked) {
+  const label = document.createElement('label');
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.value = value;
+  input.checked = checked;
+  label.append(input, ` ${name}`);
+  return label;
+}
+
+function renderFamilyChoices(selected) {
+  const groups = familyGroups();
+  const own = byId('family-group').value.trim();
+  if (own && !groups.has(familyKey(own))) groups.set(familyKey(own), own);
+  for (const key of selected) {
+    if (!groups.has(key)) groups.set(key, key);
+  }
+  const choices = Array.from(groups, ([key, name]) => exclusionChoice(key, name, selected.includes(key)));
+  byId('family-exclusions').replaceChildren(...(choices.length ? choices : ['Add a family group to set group exclusions.']));
+}
+
 function openEditor(player = null) {
   photoRequest++;
   editing = player;
@@ -274,18 +352,14 @@ function openEditor(player = null) {
   byId('player-form').reset();
   byId('player-name').setCustomValidity('');
   byId('player-name').value = player?.name ?? '';
+  byId('family-group').value = player?.family ?? '';
+  byId('family-options').replaceChildren(...Array.from(familyGroups().values(), name => new Option(name)));
   byId('editor-status').textContent = round ? 'Saving player changes will clear the current draw.' : '';
   byId('save').disabled = false;
-  const choices = players.filter(other => other.id !== player?.id).map(other => {
-    const label = document.createElement('label');
-    const input = document.createElement('input');
-    input.type = 'checkbox';
-    input.value = other.id;
-    input.checked = player?.excludes.includes(other.id) ?? false;
-    label.append(input, ` ${other.name}`);
-    return label;
-  });
+  const choices = players.filter(other => other.id !== player?.id)
+    .map(other => exclusionChoice(other.id, other.name, player?.excludes.includes(other.id) ?? false));
   byId('exclusions').replaceChildren(...(choices.length ? choices : ['Add more players to set exclusions.']));
+  renderFamilyChoices(player?.excludedFamilies ?? []);
   updatePhoto();
   byId('editor').showModal();
 }
@@ -335,6 +409,7 @@ byId('player-name').oninput = event => {
   event.target.setCustomValidity('');
   updatePhoto();
 };
+byId('family-group').onchange = () => renderFamilyChoices(checkedValues('family-exclusions'));
 byId('player-form').onsubmit = event => {
   event.preventDefault();
   if (byId('save').disabled) return;
@@ -345,11 +420,14 @@ byId('player-form').onsubmit = event => {
     input.reportValidity();
     return;
   }
-  const excludes = Array.from(byId('exclusions').querySelectorAll('input:checked'), item => item.value);
-  if (editing) Object.assign(editing, { name, photo, excludes });
+  const enteredFamily = byId('family-group').value.trim();
+  const family = familyGroups().get(familyKey(enteredFamily)) ?? enteredFamily;
+  const details = { name, photo, family, excludes: checkedValues('exclusions'),
+    excludedFamilies: checkedValues('family-exclusions') };
+  if (editing) Object.assign(editing, details);
   else {
     const bytes = crypto.getRandomValues(new Uint32Array(4));
-    players.push({ id: Array.from(bytes, value => value.toString(16).padStart(8, '0')).join(''), name, photo, excludes });
+    players.push({ id: Array.from(bytes, value => value.toString(16).padStart(8, '0')).join(''), ...details });
   }
   byId('editor').close();
   saveRoster();
@@ -358,6 +436,34 @@ byId('cancel').onclick = () => byId('editor').close();
 byId('add').onclick = () => openEditor();
 byId('game-tab').onclick = () => showSettings(false);
 byId('settings-tab').onclick = () => showSettings(true);
+byId('fullscreen-tab').onclick = async () => {
+  showSettings(false);
+  showFullScreen(true);
+  try {
+    await document.documentElement.requestFullscreen?.();
+  } catch {
+    // The game-only layout also works without native browser full screen.
+  }
+};
+byId('exit-fullscreen').onclick = () => {
+  showFullScreen(false);
+  if (document.fullscreenElement) document.exitFullscreen();
+};
+document.addEventListener('fullscreenchange', () => {
+  if (fullScreen && !document.fullscreenElement) showFullScreen(false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && fullScreen && !document.fullscreenElement) showFullScreen(false);
+});
+byId('stage').onclick = () => {
+  if (fullScreen && round && round.turn < players.length) byId('action').click();
+};
+byId('stage').onkeydown = event => {
+  if (fullScreen && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault();
+    byId('stage').click();
+  }
+};
 byId('first-player').onchange = event => {
   firstPlayerId = event.target.value;
   gameMessage = '';
