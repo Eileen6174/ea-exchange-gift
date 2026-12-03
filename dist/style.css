@@ -277,6 +277,8 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
 }
 .game-fullscreen .portrait{
   width:min(62vh,40vw,620px);
+  aspect-ratio:4 / 5;
+  border-radius:18px;
   min-width:250px;
   max-width:100%;
   flex:0 0 auto;
