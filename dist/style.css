@@ -272,7 +272,8 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   padding:clamp(18px,4vh,48px) 16px;
 }
 .game-fullscreen .portrait{
-  width:clamp(230px,32vw,520px);
+  width:min(48vh,32vw,520px);
+  min-width:250px;
   max-width:100%;
 }
 .game-fullscreen .person h2{font-size:clamp(1rem,2vw,1.5rem)}
