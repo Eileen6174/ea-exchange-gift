@@ -234,3 +234,49 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   #game .intro{padding:12px 0;min-height:94px}
   #game .intro-copy{width:86%;padding:0}
 }
+
+/* Full-screen draw mode gives the two player photos the whole stage. */
+.game-fullscreen main{
+  width:100%;
+  height:100dvh;
+  min-height:100dvh;
+  padding:28px clamp(18px,5vw,80px);
+}
+.game-fullscreen #game{
+  width:100%;
+  height:100%;
+  display:grid;
+  grid-template-rows:1fr;
+}
+.game-fullscreen #game::before{border-radius:0}
+.game-fullscreen .board{
+  width:min(1500px,100%);
+  height:100%;
+  min-height:0;
+  margin:auto;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  padding:clamp(18px,4vh,48px) clamp(16px,4vw,64px);
+  background:#103c2ed9;
+}
+.game-fullscreen .stage{
+  min-height:0;
+  align-items:center;
+  gap:clamp(16px,5vw,80px);
+}
+.game-fullscreen .person{
+  min-height:min(62vh,680px);
+  justify-content:center;
+  gap:clamp(12px,2vh,24px);
+  padding:clamp(18px,4vh,48px) 16px;
+}
+.game-fullscreen .portrait{
+  width:clamp(170px,25vw,380px);
+  max-width:100%;
+}
+.game-fullscreen .person h2{font-size:clamp(1rem,2vw,1.5rem)}
+.game-fullscreen .person strong{font-size:clamp(1.15rem,3vw,2.5rem)}
+.game-fullscreen .gift{font-size:clamp(2rem,5vw,4rem)}
+.game-fullscreen .status{font-size:clamp(.95rem,1.6vw,1.2rem);margin:clamp(12px,2vh,24px) 0}
+.game-fullscreen #fullscreen-start{font-size:1rem;padding:8px 16px}
