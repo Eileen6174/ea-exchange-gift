@@ -38,6 +38,14 @@ function openEvent(event) {
     gameMessage = 'The previous draw included a gift within the same family. Choose the first gift giver to start a new draw.';
   }
   byId('event-heading').textContent = event.name;
+  applyTheme(event.theme);
+}
+
+function applyTheme(theme) {
+  const selected = theme === 'event' ? 'event' : 'christmas';
+  activeEvent.theme = selected;
+  document.documentElement.dataset.theme = selected;
+  byId('theme-select').value = selected;
 }
 
 function newId() {
@@ -582,6 +590,10 @@ byId('reset-game').onclick = () => {
   if (players.length >= 2) byId('first-player').focus();
 };
 byId('event-select').onchange = event => switchEvent(events.find(item => item.id === event.target.value));
+byId('theme-select').onchange = event => {
+  applyTheme(event.target.value);
+  persist();
+};
 byId('add-event').onclick = () => {
   const input = byId('event-name');
   input.value = '';
