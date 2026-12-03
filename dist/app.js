@@ -18,6 +18,7 @@ let spinning = false;
 let editing = null;
 let editingFamily = null;
 let photo = '';
+let photoPosition = { x: 50, y: 50 };
 let photoRequest = 0;
 let gameMessage = '';
 let firstPlayerId = '';
@@ -128,6 +129,8 @@ function portrait(element, player, fallback = '?') {
     const image = document.createElement('img');
     image.src = player.photo;
     image.alt = '';
+    const position = player.photoPosition ?? { x: 50, y: 50 };
+    image.style.objectPosition = position.x + '% ' + position.y + '%';
     element.append(image);
   } else {
     element.textContent = player ? player.name.split(/\s+/).slice(0, 2)
@@ -408,8 +411,15 @@ function saveRoster() {
 }
 
 function updatePhoto() {
-  portrait(byId('photo-preview'), { photo, name: byId('player-name').value.trim() || '?' });
+  portrait(byId('photo-preview'), {
+    photo,
+    name: byId('player-name').value.trim() || '?',
+    photoPosition
+  });
   byId('remove-photo').hidden = !photo;
+  byId('photo-position-field').hidden = !photo;
+  byId('photo-x').value = photoPosition.x;
+  byId('photo-y').value = photoPosition.y;
 }
 
 function checkedValues(id) {
@@ -464,6 +474,7 @@ function openEditor(player = null) {
   photoRequest++;
   editing = player;
   photo = player?.photo ?? '';
+  photoPosition = { ...(player?.photoPosition ?? { x: 50, y: 50 }) };
   byId('editor-title').textContent = player ? 'Edit player' : 'Add player';
   byId('player-form').reset();
   byId('player-name').setCustomValidity('');
@@ -544,10 +555,10 @@ byId('player-photo').onchange = async event => {
       await image.decode();
       if (request !== photoRequest || !byId('editor').open) return;
       const canvas = document.createElement('canvas');
-      const size = Math.min(image.naturalWidth, image.naturalHeight);
-      canvas.width = canvas.height = Math.min(400, size);
-      canvas.getContext('2d').drawImage(image, (image.naturalWidth - size) / 2,
-        (image.naturalHeight - size) / 2, size, size, 0, 0, canvas.width, canvas.height);
+      const scale = Math.min(1, 900 / Math.max(image.naturalWidth, image.naturalHeight));
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
       photo = canvas.toDataURL('image/webp', 0.82);
       updatePhoto();
       byId('editor-status').textContent = round ? 'Saving player changes will clear the current draw.' : '';
@@ -567,12 +578,21 @@ byId('player-photo').onchange = async event => {
 byId('remove-photo').onclick = () => {
   photoRequest++;
   photo = '';
+  photoPosition = { x: 50, y: 50 };
   byId('player-photo').value = '';
   byId('save').disabled = false;
   updatePhoto();
 };
 byId('player-name').oninput = event => {
   event.target.setCustomValidity('');
+  updatePhoto();
+};
+byId('photo-x').oninput = event => {
+  photoPosition.x = Number(event.target.value);
+  updatePhoto();
+};
+byId('photo-y').oninput = event => {
+  photoPosition.y = Number(event.target.value);
   updatePhoto();
 };
 byId('family-group').onchange = () => renderFamilyChoices(selectedFamilyExclusions());
@@ -598,7 +618,7 @@ byId('player-form').onsubmit = event => {
     return;
   }
   byId('recipient-person').setCustomValidity('');
-  const details = { name, photo, family, excludes: checkedValues('exclusions'),
+  const details = { name, photo, photoPosition: { ...photoPosition }, family, excludes: checkedValues('exclusions'),
     excludedFamilies: selectedFamilyExclusions(), manualRecipientId };
   if (editing) Object.assign(editing, details);
   else players.push({ id: newId(), ...details });

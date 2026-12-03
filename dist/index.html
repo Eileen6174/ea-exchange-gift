@@ -61,6 +61,11 @@
     <select id="recipient-person" aria-label="Chosen gift recipient" disabled></select>
     <label>Player photo <input id="player-photo" type="file" accept="image/*"></label>
     <div class="photo-tools"><div id="photo-preview" class="small portrait"></div><button type="button" id="remove-photo">Remove photo</button></div>
+    <fieldset id="photo-position-field" hidden>
+      <legend>Photo position</legend>
+      <label>Horizontal <input id="photo-x" type="range" min="0" max="100" value="50"></label>
+      <label>Vertical <input id="photo-y" type="range" min="0" max="100" value="50"></label>
+    </fieldset>
     <fieldset><legend>Excluded people</legend><div id="exclusions"></div></fieldset>
     <fieldset><legend>Excluded family groups</legend><p>A player’s own family is automatically excluded. Select any additional groups to exclude.</p><div id="family-exclusions"></div></fieldset>
     <p id="editor-status" role="status"></p>
