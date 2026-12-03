@@ -194,3 +194,43 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   :root[data-theme="event"] #settings .intro-copy,
   :root[data-theme="event"] #game .intro-copy{width:100%;padding:0}
 }
+
+/* Christmas artwork belongs behind the game surface, not in a title banner. */
+#game{position:relative;isolation:isolate}
+#game::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:#0c3529 url(christmas-corners.png) center/cover no-repeat;
+  border-radius:24px;
+  opacity:.9;
+}
+#game .intro{
+  min-height:108px;
+  margin-bottom:14px;
+  border:0;
+  background:transparent;
+  box-shadow:none;
+}
+#game .intro-copy{width:min(620px,70%);padding:8px}
+#event-heading{
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#action,#fullscreen-start,#reset-game{
+  align-self:center;
+  width:max-content;
+  max-width:100%;
+  white-space:nowrap;
+}
+#fullscreen-start{padding:7px 14px;font-size:.9rem}
+#fullscreen-start[hidden]{display:none}
+:root[data-theme="event"] #game::before{display:none}
+:root[data-theme="event"] #game .intro{min-height:0;margin-bottom:26px}
+@media(max-width:640px){
+  #game .intro{padding:12px 0;min-height:94px}
+  #game .intro-copy{width:86%;padding:0}
+}
