@@ -277,10 +277,9 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   padding:clamp(18px,4vh,48px) 16px;
 }
 .game-fullscreen .portrait{
-  width:min(62vh,40vw,620px);
-  aspect-ratio:1;
+  width:min(40vh,38vw,480px);
+  aspect-ratio:3 / 4;
   border-radius:18px;
-  min-width:250px;
   max-width:100%;
   flex:0 0 auto;
 }
