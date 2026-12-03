@@ -19,11 +19,6 @@ let editing = null;
 let editingFamily = null;
 let photo = '';
 let photoRequest = 0;
-let photoSource = '';
-let photoAdjustment = null;
-let editorImage = null;
-let cropDrag = null;
-let resizeDrag = null;
 let gameMessage = '';
 let firstPlayerId = '';
 let fullScreen = false;
@@ -413,168 +408,10 @@ function saveRoster() {
 }
 
 function updatePhoto() {
-  portrait(byId('photo-preview'), {
-    photo,
-    name: byId('player-name').value.trim() || '?'
-  });
+  portrait(byId('photo-preview'), { photo, name: byId('player-name').value.trim() || '?' });
   byId('remove-photo').hidden = !photo;
 }
 
-function placeCropSelection() {
-  if (!editorImage) return;
-  const image = byId('crop-image');
-  const selection = byId('crop-selection');
-  image.style.width = editorImage.width + 'px';
-  image.style.height = editorImage.height + 'px';
-  image.style.left = editorImage.x + 'px';
-  image.style.top = editorImage.y + 'px';
-  selection.style.left = editorImage.x + 'px';
-  selection.style.top = editorImage.y + 'px';
-  selection.style.width = editorImage.width + 'px';
-  selection.style.height = editorImage.height + 'px';
-}
-
-function resetPhotoEditor() {
-  const stage = byId('crop-stage');
-  const image = byId('crop-image');
-  const scale = Math.min(stage.clientWidth / image.naturalWidth, stage.clientHeight / image.naturalHeight);
-  editorImage = {
-    x: (stage.clientWidth - image.naturalWidth * scale) / 2,
-    y: (stage.clientHeight - image.naturalHeight * scale) / 2,
-    width: image.naturalWidth * scale,
-    height: image.naturalHeight * scale
-  };
-  placeCropSelection();
-}
-
-function getFrameMetrics() {
-  const stage = byId('crop-stage').getBoundingClientRect();
-  const frame = byId('fixed-frame').getBoundingClientRect();
-  return {
-    x: frame.left - stage.left,
-    y: frame.top - stage.top,
-    width: frame.width,
-    height: frame.height
-  };
-}
-
-function openCropEditor() {
-  if (!photoSource) return;
-  const image = byId('crop-image');
-  image.onload = () => {
-    byId('crop-editor').showModal();
-    requestAnimationFrame(() => {
-      resetPhotoEditor();
-      const saved = photoAdjustment;
-      if (saved) {
-        const frame = getFrameMetrics();
-        editorImage = {
-          x: frame.x + saved.x * frame.width,
-          y: frame.y + saved.y * frame.height,
-          width: saved.width * frame.width,
-          height: saved.height * frame.height
-        };
-        placeCropSelection();
-      }
-    });
-  };
-  image.src = photoSource;
-}
-
-function beginPhotoDrag(event) {
-  if (event.target.closest('.crop-handle')) return;
-  event.preventDefault();
-  cropDrag = {
-    mode: event.type.startsWith('pointer') ? 'pointer' : 'mouse',
-    startX: event.clientX, startY: event.clientY,
-    x: editorImage.x, y: editorImage.y
-  };
-}
-
-function beginPhotoResize(event) {
-  event.preventDefault();
-  event.stopPropagation();
-  const handle = event.currentTarget.dataset.handle;
-  resizeDrag = {
-    mode: event.type.startsWith('pointer') ? 'pointer' : 'mouse',
-    handle, startX: event.clientX, startY: event.clientY,
-    image: { ...editorImage }, ratio: editorImage.width / editorImage.height
-  };
-}
-
-function movePhotoDrag(event) {
-  if (cropDrag) {
-    if (cropDrag.mode === 'pointer' && event.type !== 'pointermove') return;
-    if (cropDrag.mode === 'mouse' && event.type !== 'mousemove') return;
-    editorImage.x = cropDrag.x + event.clientX - cropDrag.startX;
-    editorImage.y = cropDrag.y + event.clientY - cropDrag.startY;
-    placeCropSelection();
-    return;
-  }
-  if (!resizeDrag) return;
-  if (resizeDrag.mode === 'pointer' && event.type !== 'pointermove') return;
-  if (resizeDrag.mode === 'mouse' && event.type !== 'mousemove') return;
-  const original = resizeDrag.image;
-  const dx = event.clientX - resizeDrag.startX;
-  const dy = event.clientY - resizeDrag.startY;
-  const handle = resizeDrag.handle;
-  let width = original.width;
-  if (handle.includes('e')) width = original.width + dx;
-  if (handle.includes('w')) width = original.width - dx;
-  width = Math.max(40, width);
-  const height = width / resizeDrag.ratio;
-  editorImage.width = width;
-  editorImage.height = height;
-  editorImage.x = handle.includes('w') ? original.x + original.width - width : original.x;
-  editorImage.y = handle.includes('n') ? original.y + original.height - height : original.y;
-  placeCropSelection();
-}
-
-byId('crop-image').onpointerdown = beginPhotoDrag;
-byId('crop-image').onmousedown = beginPhotoDrag;
-byId('crop-selection').querySelectorAll('.crop-handle').forEach(handle => {
-  handle.onpointerdown = beginPhotoResize;
-  handle.onmousedown = beginPhotoResize;
-});
-document.addEventListener('pointermove', movePhotoDrag);
-document.addEventListener('mousemove', movePhotoDrag);
-document.addEventListener('pointerup', () => { cropDrag = null; resizeDrag = null; });
-document.addEventListener('mouseup', () => { cropDrag = null; resizeDrag = null; });
-document.addEventListener('pointercancel', () => { cropDrag = null; resizeDrag = null; });
-byId('reset-crop').onclick = resetPhotoEditor;
-byId('apply-crop').onclick = () => {
-  if (!editorImage) return;
-  const frame = getFrameMetrics();
-  const image = byId('crop-image');
-  const canvas = document.createElement('canvas');
-  canvas.width = 600;
-  canvas.height = 800;
-  const scale = canvas.width / frame.width;
-  canvas.getContext('2d').drawImage(image,
-    (editorImage.x - frame.x) * scale, (editorImage.y - frame.y) * scale,
-    editorImage.width * scale, editorImage.height * scale);
-  photo = canvas.toDataURL('image/webp', 0.88);
-  photoSource = photoSource || photo;
-  editing = editing || {};
-  photoAdjustment = {
-    x: (editorImage.x - frame.x) / frame.width,
-    y: (editorImage.y - frame.y) / frame.height,
-    width: editorImage.width / frame.width,
-    height: editorImage.height / frame.height
-  };
-  byId('crop-editor').close();
-  updatePhoto();
-};
-byId('cancel-crop').onclick = () => byId('crop-editor').close();
-byId('photo-preview').onclick = openCropEditor;
-byId('photo-preview').onkeydown = event => {
-  if (event.key === 'Enter' || event.key === ' ') {
-    event.preventDefault();
-    openCropEditor();
-  }
-};
-
-function checkedValues(id) {
   return Array.from(byId(id).querySelectorAll('input:checked'), item => item.value);
 }
 
@@ -626,8 +463,6 @@ function openEditor(player = null) {
   photoRequest++;
   editing = player;
   photo = player?.photo ?? '';
-  photoSource = player?.photoSource ?? photo;
-  photoAdjustment = player?.photoAdjustment ?? null;
   byId('editor-title').textContent = player ? 'Edit player' : 'Add player';
   byId('player-form').reset();
   byId('player-name').setCustomValidity('');
@@ -708,13 +543,11 @@ byId('player-photo').onchange = async event => {
       await image.decode();
       if (request !== photoRequest || !byId('editor').open) return;
       const canvas = document.createElement('canvas');
-      const scale = Math.min(1, 900 / Math.max(image.naturalWidth, image.naturalHeight));
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+      const size = Math.min(image.naturalWidth, image.naturalHeight);
+      canvas.width = canvas.height = Math.min(400, size);
+      canvas.getContext('2d').drawImage(image, (image.naturalWidth - size) / 2,
+        (image.naturalHeight - size) / 2, size, size, 0, 0, canvas.width, canvas.height);
       photo = canvas.toDataURL('image/webp', 0.82);
-      photoSource = photo;
-      photoAdjustment = null;
       updatePhoto();
       byId('editor-status').textContent = round ? 'Saving player changes will clear the current draw.' : '';
     } finally {
@@ -733,8 +566,6 @@ byId('player-photo').onchange = async event => {
 byId('remove-photo').onclick = () => {
   photoRequest++;
   photo = '';
-  photoSource = '';
-  photoAdjustment = null;
   byId('player-photo').value = '';
   byId('save').disabled = false;
   updatePhoto();
@@ -766,9 +597,13 @@ byId('player-form').onsubmit = event => {
     return;
   }
   byId('recipient-person').setCustomValidity('');
-  const details = { name, photo, photoSource, photoAdjustment, family, excludes: checkedValues('exclusions'),
+  const details = { name, photo, family, excludes: checkedValues('exclusions'),
     excludedFamilies: selectedFamilyExclusions(), manualRecipientId };
-  if (editing) Object.assign(editing, details);
+  if (editing) {
+    Object.assign(editing, details);
+    delete editing.photoSource;
+    delete editing.photoAdjustment;
+  }
   else players.push({ id: newId(), ...details });
   byId('editor').close();
   saveRoster();
