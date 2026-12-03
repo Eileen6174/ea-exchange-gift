@@ -271,7 +271,7 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   display:flex;
   flex-direction:column;
   align-items:center;
-  justify-content:flex-start;
+  justify-content:space-between;
   gap:clamp(12px,2vh,24px);
   padding:clamp(18px,4vh,48px) 16px;
 }
@@ -284,7 +284,7 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   flex:0 0 auto;
 }
 .game-fullscreen .person h2{font-size:clamp(1rem,2vw,1.5rem)}
-.game-fullscreen .person strong{font-size:clamp(1.15rem,3vw,2.5rem);margin-top:auto}
+.game-fullscreen .person strong{font-size:clamp(1.15rem,3vw,2.5rem)}
 .game-fullscreen .gift{font-size:clamp(2rem,5vw,4rem)}
 .game-fullscreen .status{font-size:clamp(.95rem,1.6vw,1.2rem);margin:clamp(12px,2vh,24px) 0}
 .game-fullscreen #fullscreen-start{font-size:1rem;padding:8px 16px}
