@@ -445,23 +445,31 @@ function openCropEditor() {
   byId('crop-editor').showModal();
 }
 
-byId('crop-stage').onpointerdown = event => {
+function beginCropDrag(event) {
+  event.preventDefault();
   const image = byId('crop-image');
   const rect = image.getBoundingClientRect();
-  cropDrag = { startX: event.clientX, startY: event.clientY, x: cropBox.x, y: cropBox.y, rect };
-  event.currentTarget.setPointerCapture(event.pointerId);
-};
-byId('crop-stage').onpointermove = event => {
+  cropDrag = { mode: event.type.startsWith('pointer') ? 'pointer' : 'mouse',
+    startX: event.clientX, startY: event.clientY, x: cropBox.x, y: cropBox.y, rect };
+}
+function moveCropDrag(event) {
   if (!cropDrag) return;
+  if (cropDrag.mode === 'pointer' && event.type !== 'pointermove') return;
+  if (cropDrag.mode === 'mouse' && event.type !== 'mousemove') return;
   const side = Math.min(cropDrag.rect.width, cropDrag.rect.height) * cropBox.size;
   cropBox.x = Math.max(0, Math.min(1 - side / cropDrag.rect.width,
     cropDrag.x + (event.clientX - cropDrag.startX) / cropDrag.rect.width));
   cropBox.y = Math.max(0, Math.min(1 - side / cropDrag.rect.height,
     cropDrag.y + (event.clientY - cropDrag.startY) / cropDrag.rect.height));
   placeCropSelection();
-};
-byId('crop-stage').onpointerup = () => { cropDrag = null; };
-byId('crop-stage').onpointercancel = () => { cropDrag = null; };
+}
+byId('crop-image').onpointerdown = beginCropDrag;
+byId('crop-image').onmousedown = beginCropDrag;
+document.addEventListener('pointermove', moveCropDrag);
+document.addEventListener('mousemove', moveCropDrag);
+document.addEventListener('pointerup', () => { cropDrag = null; });
+document.addEventListener('mouseup', () => { cropDrag = null; });
+document.addEventListener('pointercancel', () => { cropDrag = null; });
 byId('apply-crop').onclick = () => {
   const image = byId('crop-image');
   const side = Math.min(image.naturalWidth, image.naturalHeight) * cropBox.size;
