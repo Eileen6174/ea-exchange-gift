@@ -21,6 +21,7 @@ let photo = '';
 let photoRequest = 0;
 let cropBox = { x: 0, y: 0, size: 1 };
 let cropDrag = null;
+let cropZoom = 1;
 let gameMessage = '';
 let firstPlayerId = '';
 let fullScreen = false;
@@ -421,24 +422,37 @@ function placeCropSelection() {
   const stage = byId('crop-stage');
   const image = byId('crop-image');
   if (!image.naturalWidth || !image.naturalHeight || !stage.clientWidth) return;
-  const side = Math.min(image.naturalWidth, image.naturalHeight) * cropBox.size;
-  const scale = stage.clientWidth / side;
+  const scale = stage.clientWidth / (cropBox.width * image.naturalWidth);
   image.style.width = image.naturalWidth * scale + 'px';
   image.style.height = image.naturalHeight * scale + 'px';
   image.style.left = -cropBox.x * image.naturalWidth * scale + 'px';
   image.style.top = -cropBox.y * image.naturalHeight * scale + 'px';
 }
 
+function setCropForZoom(zoom, centerX = 0.5, centerY = 0.5) {
+  const image = byId('crop-image');
+  const ratio = 4 / 5;
+  const imageRatio = image.naturalWidth / image.naturalHeight;
+  const baseWidth = imageRatio >= ratio ? ratio * image.naturalHeight : image.naturalWidth;
+  const baseHeight = imageRatio >= ratio ? image.naturalHeight : image.naturalWidth / ratio;
+  const width = baseWidth / zoom;
+  const height = baseHeight / zoom;
+  cropBox = {
+    width: width / image.naturalWidth,
+    height: height / image.naturalHeight,
+    x: Math.max(0, Math.min(1 - width / image.naturalWidth, centerX - width / image.naturalWidth / 2)),
+    y: Math.max(0, Math.min(1 - height / image.naturalHeight, centerY - height / image.naturalHeight / 2))
+  };
+  placeCropSelection();
+}
+
 function openCropEditor() {
   if (!photo) return;
   const image = byId('crop-image');
   image.onload = () => {
-    const side = Math.min(image.naturalWidth, image.naturalHeight);
-    cropBox = {
-      x: (image.naturalWidth - side) / (2 * image.naturalWidth),
-      y: (image.naturalHeight - side) / (2 * image.naturalHeight),
-      size: 1
-    };
+    cropZoom = 1;
+    byId('crop-zoom').value = cropZoom;
+    setCropForZoom(cropZoom);
     requestAnimationFrame(placeCropSelection);
   };
   image.src = photo;
@@ -457,11 +471,10 @@ function moveCropDrag(event) {
   if (cropDrag.mode === 'pointer' && event.type !== 'pointermove') return;
   if (cropDrag.mode === 'mouse' && event.type !== 'mousemove') return;
   const image = byId('crop-image');
-  const side = Math.min(image.naturalWidth, image.naturalHeight) * cropBox.size;
-  const scale = cropDrag.stageWidth / side;
-  cropBox.x = Math.max(0, Math.min((image.naturalWidth - side) / image.naturalWidth,
+  const scale = cropDrag.stageWidth / (cropBox.width * image.naturalWidth);
+  cropBox.x = Math.max(0, Math.min(1 - cropBox.width,
     cropDrag.x - (event.clientX - cropDrag.startX) / (image.naturalWidth * scale)));
-  cropBox.y = Math.max(0, Math.min((image.naturalHeight - side) / image.naturalHeight,
+  cropBox.y = Math.max(0, Math.min(1 - cropBox.height,
     cropDrag.y - (event.clientY - cropDrag.startY) / (image.naturalHeight * scale)));
   placeCropSelection();
 }
@@ -472,13 +485,20 @@ document.addEventListener('mousemove', moveCropDrag);
 document.addEventListener('pointerup', () => { cropDrag = null; });
 document.addEventListener('mouseup', () => { cropDrag = null; });
 document.addEventListener('pointercancel', () => { cropDrag = null; });
+byId('crop-zoom').oninput = event => {
+  const centerX = cropBox.x + cropBox.width / 2;
+  const centerY = cropBox.y + cropBox.height / 2;
+  cropZoom = Number(event.target.value);
+  setCropForZoom(cropZoom, centerX, centerY);
+};
 byId('apply-crop').onclick = () => {
   const image = byId('crop-image');
-  const side = Math.min(image.naturalWidth, image.naturalHeight) * cropBox.size;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = Math.min(700, Math.round(side));
+  canvas.width = 600;
+  canvas.height = 750;
   canvas.getContext('2d').drawImage(image,
-    cropBox.x * image.naturalWidth, cropBox.y * image.naturalHeight, side, side,
+    cropBox.x * image.naturalWidth, cropBox.y * image.naturalHeight,
+    cropBox.width * image.naturalWidth, cropBox.height * image.naturalHeight,
     0, 0, canvas.width, canvas.height);
   photo = canvas.toDataURL('image/webp', 0.86);
   byId('crop-editor').close();
