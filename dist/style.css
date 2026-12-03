@@ -286,6 +286,24 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   font-size:clamp(3rem,10vw,8rem);
 }
 .game-fullscreen .portrait img{object-fit:cover}
+#fullscreen-event-name{display:none}
+.game-fullscreen .progress{
+  display:grid;
+  grid-template-columns:1fr minmax(0,4fr) 1fr;
+  align-items:center;
+  gap:0 12px;
+}
+.game-fullscreen #fullscreen-event-name{
+  display:block;
+  min-width:0;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  text-align:center;
+  font:700 clamp(1.25rem,3vw,2rem)/1.2 Georgia,serif;
+  color:#fff0cf;
+}
+.game-fullscreen #game progress{grid-column:1/-1}
 .game-fullscreen .person h2,
 .game-fullscreen .person strong{
   padding:6px 14px;

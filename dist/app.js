@@ -38,6 +38,7 @@ function openEvent(event) {
     gameMessage = 'The previous draw included a gift within the same family. Choose the first gift giver to start a new draw.';
   }
   byId('event-heading').textContent = event.name;
+  byId('fullscreen-event-name').textContent = event.name;
   applyTheme(event.theme);
 }
 
