@@ -30,6 +30,7 @@
   <section id="settings" hidden>
     <div class="intro"><h1>Settings</h1><p>Manage players, family groups, and recipient exclusions.</p></div>
     <div class="panel"><div class="section-head"><h2>Players <span id="player-count"></span></h2><button class="primary" id="add">Add player</button></div><div id="players"></div></div>
+    <div class="panel"><div class="section-head"><h2>Family groups</h2><button class="primary" id="add-family">Add family group</button></div><div id="families"></div></div>
   </section>
   <p id="storage-status" role="status"></p>
 </main>
@@ -37,14 +38,22 @@
   <form id="player-form">
     <h2 id="editor-title"></h2>
     <label>Player name <input id="player-name" required maxlength="60" autocomplete="off"></label>
-    <label>Family group <input id="family-group" maxlength="60" list="family-options" autocomplete="off" placeholder="Choose or enter a group"></label>
-    <datalist id="family-options"></datalist>
+    <label>Family group <select id="family-group"></select></label>
     <label>Player photo <input id="player-photo" type="file" accept="image/*"></label>
     <div class="photo-tools"><div id="photo-preview" class="small portrait"></div><button type="button" id="remove-photo">Remove photo</button></div>
     <fieldset><legend>Excluded people</legend><div id="exclusions"></div></fieldset>
     <fieldset><legend>Excluded family groups</legend><p>Everyone in a selected group is excluded for this giver.</p><div id="family-exclusions"></div></fieldset>
     <p id="editor-status" role="status"></p>
     <div class="dialog-actions"><button type="button" id="cancel">Cancel</button><button class="primary" id="save">Save player</button></div>
+  </form>
+</dialog>
+<dialog id="family-editor" aria-labelledby="family-editor-title">
+  <form id="family-form">
+    <h2 id="family-editor-title"></h2>
+    <label>Family group name <input id="family-name" required maxlength="60" autocomplete="off"></label>
+    <fieldset><legend>Group members</legend><p>Selecting a player moves them from their previous group.</p><div id="family-members"></div></fieldset>
+    <p id="family-editor-status" class="status" hidden>Saving family changes will clear the current draw.</p>
+    <div class="dialog-actions"><button type="button" id="cancel-family">Cancel</button><button class="primary">Save family group</button></div>
   </form>
 </dialog>
 </html>

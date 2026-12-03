@@ -4,20 +4,23 @@ const byId = id => document.getElementById(id);
 const storageKey = 'gift-circle-v1';
 let players = [];
 let round = null;
+let families = [];
 try {
   const stored = JSON.parse(localStorage.getItem(storageKey));
-  if (stored) ({ players, round } = stored);
+  if (stored) ({ players, round, families = [] } = stored);
 } catch {
   byId('storage-status').textContent = 'Saved data could not be loaded.';
 }
 
 let spinning = false;
 let editing = null;
+let editingFamily = null;
 let photo = '';
 let photoRequest = 0;
 let gameMessage = '';
 let firstPlayerId = '';
 let fullScreen = false;
+families = [...familyGroups().values()];
 if (round && !round.order && round.turn !== players.length) {
   round = null;
   gameMessage = 'Choose the first gift giver to start a new draw with the updated turn order.';
@@ -26,7 +29,7 @@ if (round && !round.order && round.turn !== players.length) {
 
 function persist() {
   try {
-    localStorage.setItem(storageKey, JSON.stringify({ players, round }));
+    localStorage.setItem(storageKey, JSON.stringify({ players, round, families }));
     byId('storage-status').textContent = '';
   } catch {
     byId('storage-status').textContent = 'Browser storage is unavailable or full. Changes will last until you close or reload this page.';
@@ -53,9 +56,9 @@ function familyKey(name = '') {
 }
 
 function familyGroups() {
-  const groups = new Map();
+  const groups = new Map(families.map(name => [familyKey(name), name]));
   for (const { family } of players) {
-    if (family) groups.set(familyKey(family), family);
+    if (family && !groups.has(familyKey(family))) groups.set(familyKey(family), family);
   }
   return groups;
 }
@@ -181,7 +184,7 @@ function showSettings(open) {
   byId('game').hidden = open;
   byId('game-tab').setAttribute('aria-pressed', !open);
   byId('settings-tab').setAttribute('aria-pressed', open);
-  if (open) renderPlayers();
+  if (open) renderSettings();
   else renderGame();
 }
 
@@ -307,11 +310,40 @@ function renderPlayers() {
   byId('players').replaceChildren(...rows);
 }
 
+function renderSettings() {
+  renderPlayers();
+  const rows = Array.from(familyGroups(), ([key, name]) => {
+    const row = document.createElement('div');
+    row.className = 'player';
+    const info = document.createElement('div');
+    info.className = 'player-info';
+    const title = document.createElement('strong');
+    title.textContent = name;
+    const members = document.createElement('p');
+    const memberNames = players.filter(player => familyKey(player.family) === key).map(player => player.name);
+    members.textContent = memberNames.join(', ') || 'No members yet';
+    info.append(title, members);
+    const edit = document.createElement('button');
+    edit.textContent = 'Edit group';
+    edit.setAttribute('aria-label', `Edit family group ${name}`);
+    edit.onclick = () => openFamilyEditor(key, name);
+    row.append(info, edit);
+    return row;
+  });
+  if (!rows.length) {
+    const empty = document.createElement('p');
+    empty.className = 'status';
+    empty.textContent = 'No family groups yet.';
+    rows.push(empty);
+  }
+  byId('families').replaceChildren(...rows);
+}
+
 function saveRoster() {
   round = null;
   gameMessage = '';
   persist();
-  renderPlayers();
+  renderSettings();
 }
 
 function updatePhoto() {
@@ -335,8 +367,6 @@ function exclusionChoice(value, name, checked) {
 
 function renderFamilyChoices(selected) {
   const groups = familyGroups();
-  const own = byId('family-group').value.trim();
-  if (own && !groups.has(familyKey(own))) groups.set(familyKey(own), own);
   for (const key of selected) {
     if (!groups.has(key)) groups.set(key, key);
   }
@@ -352,8 +382,10 @@ function openEditor(player = null) {
   byId('player-form').reset();
   byId('player-name').setCustomValidity('');
   byId('player-name').value = player?.name ?? '';
-  byId('family-group').value = player?.family ?? '';
-  byId('family-options').replaceChildren(...Array.from(familyGroups().values(), name => new Option(name)));
+  const familySelect = byId('family-group');
+  familySelect.replaceChildren(new Option('No family group', ''),
+    ...Array.from(familyGroups(), ([key, name]) => new Option(name, key)));
+  familySelect.value = familyKey(player?.family);
   byId('editor-status').textContent = round ? 'Saving player changes will clear the current draw.' : '';
   byId('save').disabled = false;
   const choices = players.filter(other => other.id !== player?.id)
@@ -363,6 +395,52 @@ function openEditor(player = null) {
   updatePhoto();
   byId('editor').showModal();
 }
+
+function openFamilyEditor(key = null, name = '') {
+  editingFamily = key;
+  byId('family-editor-title').textContent = key ? 'Edit family group' : 'Add family group';
+  const input = byId('family-name');
+  input.value = name;
+  input.setCustomValidity('');
+  byId('family-editor-status').hidden = !round;
+  const members = players.map(player => {
+    const current = familyKey(player.family);
+    const label = current && current !== key ? `${player.name} (in ${player.family})` : player.name;
+    return exclusionChoice(player.id, label, current === key);
+  });
+  byId('family-members').replaceChildren(...(members.length ? members : ['Add players in Settings to assign members.']));
+  byId('family-editor').showModal();
+}
+
+byId('family-form').onsubmit = event => {
+  event.preventDefault();
+  const input = byId('family-name');
+  const name = input.value.trim();
+  const key = familyKey(name);
+  const groups = familyGroups();
+  if (!key || (key !== editingFamily && groups.has(key))) {
+    input.setCustomValidity(key ? 'Use a distinct name for each family group.' : 'Enter a family group name.');
+    input.reportValidity();
+    return;
+  }
+  const members = new Set(checkedValues('family-members'));
+  groups.delete(editingFamily);
+  groups.set(key, name);
+  families = [...groups.values()];
+  for (const player of players) {
+    if (members.has(player.id)) player.family = name;
+    else if (familyKey(player.family) === editingFamily) player.family = '';
+    if (editingFamily && key !== editingFamily && player.excludedFamilies?.includes(editingFamily)) {
+      player.excludedFamilies = [...new Set(player.excludedFamilies.map(group => group === editingFamily ? key : group))];
+    }
+  }
+  byId('family-editor').close();
+  saveRoster();
+};
+
+byId('family-name').oninput = event => event.target.setCustomValidity('');
+byId('add-family').onclick = () => openFamilyEditor();
+byId('cancel-family').onclick = () => byId('family-editor').close();
 
 byId('player-photo').onchange = async event => {
   const request = ++photoRequest;
@@ -409,7 +487,6 @@ byId('player-name').oninput = event => {
   event.target.setCustomValidity('');
   updatePhoto();
 };
-byId('family-group').onchange = () => renderFamilyChoices(checkedValues('family-exclusions'));
 byId('player-form').onsubmit = event => {
   event.preventDefault();
   if (byId('save').disabled) return;
@@ -420,8 +497,7 @@ byId('player-form').onsubmit = event => {
     input.reportValidity();
     return;
   }
-  const enteredFamily = byId('family-group').value.trim();
-  const family = familyGroups().get(familyKey(enteredFamily)) ?? enteredFamily;
+  const family = familyGroups().get(byId('family-group').value) ?? '';
   const details = { name, photo, family, excludes: checkedValues('exclusions'),
     excludedFamilies: checkedValues('family-exclusions') };
   if (editing) Object.assign(editing, details);
