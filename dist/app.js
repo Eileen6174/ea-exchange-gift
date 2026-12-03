@@ -18,8 +18,9 @@ let spinning = false;
 let editing = null;
 let editingFamily = null;
 let photo = '';
-let photoPosition = { x: 50, y: 50 };
 let photoRequest = 0;
+let cropBox = { x: 0, y: 0, size: 1 };
+let cropDrag = null;
 let gameMessage = '';
 let firstPlayerId = '';
 let fullScreen = false;
@@ -129,8 +130,6 @@ function portrait(element, player, fallback = '?') {
     const image = document.createElement('img');
     image.src = player.photo;
     image.alt = '';
-    const position = player.photoPosition ?? { x: 50, y: 50 };
-    image.style.objectPosition = position.x + '% ' + position.y + '%';
     element.append(image);
   } else {
     element.textContent = player ? player.name.split(/\s+/).slice(0, 2)
@@ -413,14 +412,76 @@ function saveRoster() {
 function updatePhoto() {
   portrait(byId('photo-preview'), {
     photo,
-    name: byId('player-name').value.trim() || '?',
-    photoPosition
+    name: byId('player-name').value.trim() || '?'
   });
   byId('remove-photo').hidden = !photo;
-  byId('photo-position-field').hidden = !photo;
-  byId('photo-x').value = photoPosition.x;
-  byId('photo-y').value = photoPosition.y;
 }
+
+function placeCropSelection() {
+  const image = byId('crop-image');
+  const selection = byId('crop-selection');
+  const rect = image.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const side = Math.min(rect.width, rect.height) * cropBox.size;
+  selection.style.width = side + 'px';
+  selection.style.height = side + 'px';
+  selection.style.left = cropBox.x * rect.width + 'px';
+  selection.style.top = cropBox.y * rect.height + 'px';
+}
+
+function openCropEditor() {
+  if (!photo) return;
+  const image = byId('crop-image');
+  image.onload = () => {
+    const side = Math.min(image.naturalWidth, image.naturalHeight);
+    cropBox = {
+      x: (image.naturalWidth - side) / (2 * image.naturalWidth),
+      y: (image.naturalHeight - side) / (2 * image.naturalHeight),
+      size: 1
+    };
+    requestAnimationFrame(placeCropSelection);
+  };
+  image.src = photo;
+  byId('crop-editor').showModal();
+}
+
+byId('crop-selection').onpointerdown = event => {
+  const image = byId('crop-image');
+  const rect = image.getBoundingClientRect();
+  cropDrag = { startX: event.clientX, startY: event.clientY, x: cropBox.x, y: cropBox.y, rect };
+  event.currentTarget.setPointerCapture(event.pointerId);
+};
+byId('crop-selection').onpointermove = event => {
+  if (!cropDrag) return;
+  const side = Math.min(cropDrag.rect.width, cropDrag.rect.height) * cropBox.size;
+  cropBox.x = Math.max(0, Math.min(1 - side / cropDrag.rect.width,
+    cropDrag.x + (event.clientX - cropDrag.startX) / cropDrag.rect.width));
+  cropBox.y = Math.max(0, Math.min(1 - side / cropDrag.rect.height,
+    cropDrag.y + (event.clientY - cropDrag.startY) / cropDrag.rect.height));
+  placeCropSelection();
+};
+byId('crop-selection').onpointerup = () => { cropDrag = null; };
+byId('crop-selection').onpointercancel = () => { cropDrag = null; };
+byId('apply-crop').onclick = () => {
+  const image = byId('crop-image');
+  const side = Math.min(image.naturalWidth, image.naturalHeight) * cropBox.size;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = Math.min(700, Math.round(side));
+  canvas.getContext('2d').drawImage(image,
+    cropBox.x * image.naturalWidth, cropBox.y * image.naturalHeight, side, side,
+    0, 0, canvas.width, canvas.height);
+  photo = canvas.toDataURL('image/webp', 0.86);
+  byId('crop-editor').close();
+  updatePhoto();
+};
+byId('cancel-crop').onclick = () => byId('crop-editor').close();
+byId('photo-preview').onclick = openCropEditor;
+byId('photo-preview').onkeydown = event => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    openCropEditor();
+  }
+};
 
 function checkedValues(id) {
   return Array.from(byId(id).querySelectorAll('input:checked'), item => item.value);
@@ -474,7 +535,6 @@ function openEditor(player = null) {
   photoRequest++;
   editing = player;
   photo = player?.photo ?? '';
-  photoPosition = { ...(player?.photoPosition ?? { x: 50, y: 50 }) };
   byId('editor-title').textContent = player ? 'Edit player' : 'Add player';
   byId('player-form').reset();
   byId('player-name').setCustomValidity('');
@@ -578,21 +638,12 @@ byId('player-photo').onchange = async event => {
 byId('remove-photo').onclick = () => {
   photoRequest++;
   photo = '';
-  photoPosition = { x: 50, y: 50 };
   byId('player-photo').value = '';
   byId('save').disabled = false;
   updatePhoto();
 };
 byId('player-name').oninput = event => {
   event.target.setCustomValidity('');
-  updatePhoto();
-};
-byId('photo-x').oninput = event => {
-  photoPosition.x = Number(event.target.value);
-  updatePhoto();
-};
-byId('photo-y').oninput = event => {
-  photoPosition.y = Number(event.target.value);
   updatePhoto();
 };
 byId('family-group').onchange = () => renderFamilyChoices(selectedFamilyExclusions());
@@ -618,7 +669,7 @@ byId('player-form').onsubmit = event => {
     return;
   }
   byId('recipient-person').setCustomValidity('');
-  const details = { name, photo, photoPosition: { ...photoPosition }, family, excludes: checkedValues('exclusions'),
+  const details = { name, photo, family, excludes: checkedValues('exclusions'),
     excludedFamilies: selectedFamilyExclusions(), manualRecipientId };
   if (editing) Object.assign(editing, details);
   else players.push({ id: newId(), ...details });
