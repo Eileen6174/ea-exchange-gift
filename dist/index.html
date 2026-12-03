@@ -52,6 +52,13 @@
     <h2 id="editor-title"></h2>
     <label>Player name <input id="player-name" required maxlength="60" autocomplete="off"></label>
     <label>Family group <select id="family-group"></select></label>
+    <label>Gift recipient
+      <select id="recipient-mode">
+        <option value="auto">Auto by system</option>
+        <option value="manual">Choose a person</option>
+      </select>
+    </label>
+    <select id="recipient-person" aria-label="Chosen gift recipient" disabled></select>
     <label>Player photo <input id="player-photo" type="file" accept="image/*"></label>
     <div class="photo-tools"><div id="photo-preview" class="small portrait"></div><button type="button" id="remove-photo">Remove photo</button></div>
     <fieldset><legend>Excluded people</legend><div id="exclusions"></div></fieldset>

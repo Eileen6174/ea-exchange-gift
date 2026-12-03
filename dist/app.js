@@ -92,7 +92,11 @@ function familyGroups() {
 
 function findOrder(group, first) {
   const indices = group.map((_, index) => index);
-  const candidates = group.map(giver => shuffled(indices.filter(index => eligible(giver, group[index]))));
+  const candidates = group.map(giver => {
+    const forced = group.findIndex(player => player.id === giver.manualRecipientId);
+    return shuffled(indices.filter(index => eligible(giver, group[index]) &&
+      (forced === -1 || index === forced)));
+  });
   const order = [first];
   const remaining = new Set(indices.filter(index => index !== first));
 
@@ -311,6 +315,9 @@ function renderPlayers() {
     name.textContent = player.name;
     const family = document.createElement('p');
     family.textContent = player.family ? `Family group · ${player.family}` : 'No family group';
+    const recipientPreference = document.createElement('p');
+    const chosenRecipient = players.find(other => other.id === player.manualRecipientId);
+    recipientPreference.textContent = chosenRecipient ? 'Gives to · ' + chosenRecipient.name : 'Recipient · Auto by system';
     const exclusions = document.createElement('p');
     const names = players.filter(other => player.excludes.includes(other.id)).map(other => other.name);
     exclusions.textContent = names.length ? `Excludes ${names.join(', ')}` : 'No exclusions';
@@ -325,7 +332,7 @@ function renderPlayers() {
       exclusions.textContent = [names.length ? `People · ${names.join(', ')}` : '',
         `Excluded groups · ${excludedGroups.join(', ')}`].filter(Boolean).join(' | ');
     }
-    info.append(name, family, exclusions);
+    info.append(name, family, recipientPreference, exclusions);
     const edit = document.createElement('button');
     edit.textContent = 'Edit';
     edit.setAttribute('aria-label', `Edit ${player.name}`);
@@ -443,6 +450,16 @@ function renderFamilyChoices(selected) {
   byId('family-exclusions').replaceChildren(...(choices.length ? choices : ['Add a family group to set group exclusions.']));
 }
 
+function renderRecipientChoices(player = null) {
+  const select = byId('recipient-person');
+  const choices = players
+    .filter(other => other.id !== player?.id)
+    .map(other => new Option(other.name, other.id));
+  select.replaceChildren(new Option('Choose a recipient', ''), ...choices);
+  select.value = player?.manualRecipientId ?? '';
+  select.disabled = byId('recipient-mode').value !== 'manual';
+}
+
 function openEditor(player = null) {
   photoRequest++;
   editing = player;
@@ -455,6 +472,8 @@ function openEditor(player = null) {
   familySelect.replaceChildren(new Option('No family group', ''),
     ...Array.from(familyGroups(), ([key, name]) => new Option(name, key)));
   familySelect.value = familyKey(player?.family);
+  byId('recipient-mode').value = player?.manualRecipientId ? 'manual' : 'auto';
+  renderRecipientChoices(player);
   byId('editor-status').textContent = round ? 'Saving player changes will clear the current draw.' : '';
   byId('save').disabled = false;
   const choices = players.filter(other => other.id !== player?.id)
@@ -557,6 +576,9 @@ byId('player-name').oninput = event => {
   updatePhoto();
 };
 byId('family-group').onchange = () => renderFamilyChoices(selectedFamilyExclusions());
+byId('recipient-mode').onchange = () => {
+  byId('recipient-person').disabled = byId('recipient-mode').value !== 'manual';
+};
 byId('player-form').onsubmit = event => {
   event.preventDefault();
   if (byId('save').disabled) return;
@@ -568,8 +590,16 @@ byId('player-form').onsubmit = event => {
     return;
   }
   const family = familyGroups().get(byId('family-group').value) ?? '';
+  const recipientMode = byId('recipient-mode').value;
+  const manualRecipientId = recipientMode === 'manual' ? byId('recipient-person').value : '';
+  if (recipientMode === 'manual' && !manualRecipientId) {
+    byId('recipient-person').setCustomValidity('Choose the person who should receive this gift.');
+    byId('recipient-person').reportValidity();
+    return;
+  }
+  byId('recipient-person').setCustomValidity('');
   const details = { name, photo, family, excludes: checkedValues('exclusions'),
-    excludedFamilies: selectedFamilyExclusions() };
+    excludedFamilies: selectedFamilyExclusions(), manualRecipientId };
   if (editing) Object.assign(editing, details);
   else players.push({ id: newId(), ...details });
   byId('editor').close();
