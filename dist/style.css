@@ -59,7 +59,7 @@ main{width:min(970px,calc(100% - 32px));margin:auto;padding:22px 0 40px}
   border:2px solid #dcab55;
   border-radius:24px;
   text-align:center;
-  background:#093827 url(christmas-corners.png) center/100% 100% no-repeat;
+  background:#093827 url(christmas-corners-v2.png) center/100% 100% no-repeat;
   box-shadow:0 14px 38px #031a11a8,inset 0 0 0 4px #f9d68328;
 }
 .intro-copy{width:49%;padding:15px 5px}
@@ -107,7 +107,7 @@ fieldset{min-width:0;max-height:230px;overflow:auto;border:1px solid var(--line)
 fieldset label{padding:4px 0;overflow-wrap:anywhere}
 .dialog-actions{justify-content:flex-end}
 .game-fullscreen .top,.game-fullscreen .intro,.game-fullscreen #action,.game-fullscreen #reset-game,.game-fullscreen #first-player-field,.game-fullscreen #results,.game-fullscreen #storage-status{display:none}
-.game-fullscreen{background:#082f22 url(christmas-corners.png) center/100% 100% no-repeat}
+.game-fullscreen{background:#082f22 url(christmas-corners-v2.png) center/100% 100% no-repeat}
 .game-fullscreen main{display:grid;align-items:center;width:min(1200px,calc(100% - 32px));min-height:100dvh;padding:65px 0 22px}
 .game-fullscreen .portrait{width:clamp(75px,min(27vw,29vh),260px)}
 .game-fullscreen .person{padding-block:clamp(12px,4vh,40px);font-size:clamp(1rem,3vw,2rem)}
@@ -203,7 +203,7 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   inset:0;
   z-index:-1;
   pointer-events:none;
-  background:#0c3529 url(christmas-corners.png) center/cover no-repeat;
+  background:#0c3529 url(christmas-corners-v2.png) center/cover no-repeat;
   border-radius:24px;
   opacity:.9;
 }
