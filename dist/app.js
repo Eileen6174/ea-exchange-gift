@@ -418,15 +418,15 @@ function updatePhoto() {
 }
 
 function placeCropSelection() {
+  const stage = byId('crop-stage');
   const image = byId('crop-image');
-  const selection = byId('crop-selection');
-  const rect = image.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
-  const side = Math.min(rect.width, rect.height) * cropBox.size;
-  selection.style.width = side + 'px';
-  selection.style.height = side + 'px';
-  selection.style.left = cropBox.x * rect.width + 'px';
-  selection.style.top = cropBox.y * rect.height + 'px';
+  if (!image.naturalWidth || !image.naturalHeight || !stage.clientWidth) return;
+  const side = Math.min(image.naturalWidth, image.naturalHeight) * cropBox.size;
+  const scale = stage.clientWidth / side;
+  image.style.width = image.naturalWidth * scale + 'px';
+  image.style.height = image.naturalHeight * scale + 'px';
+  image.style.left = -cropBox.x * image.naturalWidth * scale + 'px';
+  image.style.top = -cropBox.y * image.naturalHeight * scale + 'px';
 }
 
 function openCropEditor() {
@@ -447,20 +447,22 @@ function openCropEditor() {
 
 function beginCropDrag(event) {
   event.preventDefault();
-  const image = byId('crop-image');
-  const rect = image.getBoundingClientRect();
+  const stage = byId('crop-stage');
   cropDrag = { mode: event.type.startsWith('pointer') ? 'pointer' : 'mouse',
-    startX: event.clientX, startY: event.clientY, x: cropBox.x, y: cropBox.y, rect };
+    startX: event.clientX, startY: event.clientY, x: cropBox.x, y: cropBox.y,
+    stageWidth: stage.clientWidth, stageHeight: stage.clientHeight };
 }
 function moveCropDrag(event) {
   if (!cropDrag) return;
   if (cropDrag.mode === 'pointer' && event.type !== 'pointermove') return;
   if (cropDrag.mode === 'mouse' && event.type !== 'mousemove') return;
-  const side = Math.min(cropDrag.rect.width, cropDrag.rect.height) * cropBox.size;
-  cropBox.x = Math.max(0, Math.min(1 - side / cropDrag.rect.width,
-    cropDrag.x + (event.clientX - cropDrag.startX) / cropDrag.rect.width));
-  cropBox.y = Math.max(0, Math.min(1 - side / cropDrag.rect.height,
-    cropDrag.y + (event.clientY - cropDrag.startY) / cropDrag.rect.height));
+  const image = byId('crop-image');
+  const side = Math.min(image.naturalWidth, image.naturalHeight) * cropBox.size;
+  const scale = cropDrag.stageWidth / side;
+  cropBox.x = Math.max(0, Math.min((image.naturalWidth - side) / image.naturalWidth,
+    cropDrag.x - (event.clientX - cropDrag.startX) / (image.naturalWidth * scale)));
+  cropBox.y = Math.max(0, Math.min((image.naturalHeight - side) / image.naturalHeight,
+    cropDrag.y - (event.clientY - cropDrag.startY) / (image.naturalHeight * scale)));
   placeCropSelection();
 }
 byId('crop-image').onpointerdown = beginCropDrag;
