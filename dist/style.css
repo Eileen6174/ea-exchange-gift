@@ -266,13 +266,13 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   gap:clamp(16px,5vw,80px);
 }
 .game-fullscreen .person{
-  min-height:min(62vh,680px);
+  min-height:min(70vh,760px);
   justify-content:center;
   gap:clamp(12px,2vh,24px);
   padding:clamp(18px,4vh,48px) 16px;
 }
 .game-fullscreen .portrait{
-  width:clamp(170px,25vw,380px);
+  width:clamp(230px,32vw,520px);
   max-width:100%;
 }
 .game-fullscreen .person h2{font-size:clamp(1rem,2vw,1.5rem)}
