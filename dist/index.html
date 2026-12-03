@@ -11,7 +11,7 @@
 <main>
   <section id="game">
     <button id="exit-fullscreen" hidden>Exit full screen</button>
-    <div class="intro"><div class="holiday-trim" aria-hidden="true">✦ ❄ ✦</div><h1>Christmas Gift Exchange</h1><p>Each recipient becomes the next gift giver.</p></div>
+    <div class="intro"><div class="holiday-trim" aria-hidden="true">✦ ❄ ✦</div><h1 id="event-heading">Gift Exchange</h1><p>Each recipient becomes the next gift giver.</p></div>
     <div class="board">
       <div class="progress"><span id="count"></span><progress id="progress" value="0" max="1" aria-label="Draw progress"></progress></div>
       <div class="stage" id="stage">
@@ -26,11 +26,17 @@
         <select id="first-player"></select>
       </label>
       <button class="primary" id="action"></button>
+      <button id="reset-game" hidden>Reset game</button>
     </div>
     <div id="results" class="panel" hidden><h2>Gift pairings</h2><ol id="pairings"></ol></div>
   </section>
   <section id="settings" hidden>
-    <div class="intro"><h1>Settings</h1><p>Manage players, family groups, and recipient exclusions.</p></div>
+    <div class="intro"><h1>Settings</h1><p>Manage events, players, family groups, and recipient exclusions.</p></div>
+    <div class="panel event-panel">
+      <label for="event-select">Current event</label>
+      <select id="event-select"></select>
+      <button class="primary" id="add-event">Add event</button>
+    </div>
     <div class="panel"><div class="section-head"><h2>Players <span id="player-count"></span></h2><button class="primary" id="add">Add player</button></div><div id="players"></div></div>
     <div class="panel"><div class="section-head"><h2>Family groups</h2><button class="primary" id="add-family">Add family group</button></div><div id="families"></div></div>
   </section>
@@ -47,6 +53,13 @@
     <fieldset><legend>Excluded family groups</legend><p>A player’s own family is automatically excluded. Select any additional groups to exclude.</p><div id="family-exclusions"></div></fieldset>
     <p id="editor-status" role="status"></p>
     <div class="dialog-actions"><button type="button" id="cancel">Cancel</button><button class="primary" id="save">Save player</button></div>
+  </form>
+</dialog>
+<dialog id="event-editor" aria-labelledby="event-editor-title">
+  <form id="event-form">
+    <h2 id="event-editor-title">Add event</h2>
+    <label>Event name <input id="event-name" required maxlength="60" autocomplete="off"></label>
+    <div class="dialog-actions"><button type="button" id="cancel-event">Cancel</button><button class="primary">Save event</button></div>
   </form>
 </dialog>
 <dialog id="family-editor" aria-labelledby="family-editor-title">

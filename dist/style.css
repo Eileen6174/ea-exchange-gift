@@ -50,7 +50,7 @@ button:disabled{opacity:.55;cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible,.stage:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 main{width:min(850px,calc(100% - 32px));margin:auto;padding:45px 0}
 .intro{text-align:center;margin-bottom:26px}
-h1{margin:0;font:700 clamp(2.45rem,7vw,4.45rem)/1.04 Georgia,serif;letter-spacing:-.045em;text-shadow:0 3px 15px #08291f}
+h1{margin:0;font:700 clamp(2.45rem,7vw,4.45rem)/1.04 Georgia,serif;letter-spacing:-.045em;text-shadow:0 3px 15px #08291f;overflow-wrap:anywhere}
 .holiday-trim{color:var(--accent);letter-spacing:.3em;margin-bottom:10px;font-size:1.15rem}
 h2,p{margin:0}
 .intro p{margin-top:12px;color:var(--muted)}
@@ -73,6 +73,8 @@ select{width:100%;font:inherit;color:#fff8e8;background:#154936;border:1px solid
 .primary{background:var(--accent);color:#38210e;border-color:transparent;padding:10px 19px}
 .primary:hover:not(:disabled){background:#ffdfa3}
 .panel{margin-top:18px}
+.event-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center}
+.event-panel label{grid-column:1/-1;font-weight:700}
 .section-head,.player,.dialog-actions,.photo-tools{display:flex;align-items:center;gap:10px}
 .section-head{justify-content:space-between}
 .player{border-top:1px solid var(--line);padding:12px 0;flex-wrap:wrap}
@@ -90,7 +92,7 @@ input[type=checkbox]{accent-color:var(--accent)}
 fieldset{min-width:0;max-height:230px;overflow:auto;border:1px solid var(--line);border-radius:10px}
 fieldset label{padding:4px 0;overflow-wrap:anywhere}
 .dialog-actions{justify-content:flex-end}
-.game-fullscreen .top,.game-fullscreen .intro,.game-fullscreen #action,.game-fullscreen #first-player-field,.game-fullscreen #results,.game-fullscreen #storage-status{display:none}
+.game-fullscreen .top,.game-fullscreen .intro,.game-fullscreen #action,.game-fullscreen #reset-game,.game-fullscreen #first-player-field,.game-fullscreen #results,.game-fullscreen #storage-status{display:none}
 .game-fullscreen main{display:grid;align-items:center;width:min(1200px,calc(100% - 32px));min-height:100dvh;padding:65px 0 22px}
 .game-fullscreen .portrait{width:clamp(75px,min(27vw,29vh),260px)}
 .game-fullscreen .person{padding-block:clamp(12px,4vh,40px);font-size:clamp(1rem,3vw,2rem)}

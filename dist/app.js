@@ -2,12 +2,14 @@
 
 const byId = id => document.getElementById(id);
 const storageKey = 'gift-circle-v1';
+let events = [];
+let activeEvent;
 let players = [];
 let round = null;
 let families = [];
+let saved;
 try {
-  const stored = JSON.parse(localStorage.getItem(storageKey));
-  if (stored) ({ players, round, families = [] } = stored);
+  saved = JSON.parse(localStorage.getItem(storageKey));
 } catch {
   byId('storage-status').textContent = 'Saved data could not be loaded.';
 }
@@ -20,22 +22,33 @@ let photoRequest = 0;
 let gameMessage = '';
 let firstPlayerId = '';
 let fullScreen = false;
-families = [...familyGroups().values()];
-if (round && !round.order && round.turn !== players.length) {
-  round = null;
-  gameMessage = 'Choose the first gift giver to start a new draw with the updated turn order.';
-  persist();
+
+function openEvent(event) {
+  activeEvent = event;
+  ({ players, round, families, firstPlayerId = '' } = event);
+  families = [...familyGroups().values()];
+  gameMessage = '';
+  if (round && !round.order && round.turn !== players.length) {
+    round = null;
+    gameMessage = 'Choose the first gift giver to start a new draw with the updated turn order.';
+  }
+  if (round && round.turn < players.length &&
+      players.some((giver, index) => !eligible(giver, players[round.assignments[index]]))) {
+    round = null;
+    gameMessage = 'The previous draw included a gift within the same family. Choose the first gift giver to start a new draw.';
+  }
+  byId('event-heading').textContent = event.name;
 }
-if (round && round.turn < players.length &&
-    players.some((giver, index) => !eligible(giver, players[round.assignments[index]]))) {
-  round = null;
-  gameMessage = 'The previous draw included a gift within the same family. Choose the first gift giver to start a new draw.';
-  persist();
+
+function newId() {
+  const bytes = crypto.getRandomValues(new Uint32Array(4));
+  return Array.from(bytes, value => value.toString(16).padStart(8, '0')).join('');
 }
 
 function persist() {
+  Object.assign(activeEvent, { players, round, families, firstPlayerId });
   try {
-    localStorage.setItem(storageKey, JSON.stringify({ players, round, families }));
+    localStorage.setItem(storageKey, JSON.stringify({ events, activeEventId: activeEvent.id }));
     byId('storage-status').textContent = '';
   } catch {
     byId('storage-status').textContent = 'Browser storage is unavailable or full. Changes will last until you close or reload this page.';
@@ -143,6 +156,8 @@ function renderGame() {
   action.disabled = spinning || (canSelectFirst && !firstPlayerId);
   action.textContent = completed ? 'Start a new draw' : hasReveal ? (count === total ? 'Finish draw' : `Continue with ${recipient.name}`) :
     round ? 'Spin to reveal' : total < 2 ? 'Go to Settings' : 'Start draw';
+  byId('reset-game').hidden = !round;
+  byId('reset-game').disabled = spinning;
   renderFullScreenControls();
 
   byId('results').hidden = !completed;
@@ -219,6 +234,7 @@ function spin() {
   spinning = true;
   byId('settings-tab').disabled = true;
   byId('action').disabled = true;
+  byId('reset-game').disabled = true;
   byId('action').textContent = 'Drawing…';
   byId('game-status').textContent = 'Drawing a recipient…';
   renderFullScreenControls();
@@ -329,6 +345,9 @@ function renderPlayers() {
 }
 
 function renderSettings() {
+  const select = byId('event-select');
+  select.replaceChildren(...events.map(event => new Option(event.name, event.id)));
+  select.value = activeEvent.id;
   renderPlayers();
   const rows = Array.from(familyGroups(), ([key, name]) => {
     const row = document.createElement('div');
@@ -355,6 +374,15 @@ function renderSettings() {
     rows.push(empty);
   }
   byId('families').replaceChildren(...rows);
+}
+
+function switchEvent(event) {
+  if (spinning || !event) return;
+  persist();
+  openEvent(event);
+  persist();
+  renderSettings();
+  renderGame();
 }
 
 function saveRoster() {
@@ -535,10 +563,7 @@ byId('player-form').onsubmit = event => {
   const details = { name, photo, family, excludes: checkedValues('exclusions'),
     excludedFamilies: selectedFamilyExclusions() };
   if (editing) Object.assign(editing, details);
-  else {
-    const bytes = crypto.getRandomValues(new Uint32Array(4));
-    players.push({ id: Array.from(bytes, value => value.toString(16).padStart(8, '0')).join(''), ...details });
-  }
+  else players.push({ id: newId(), ...details });
   byId('editor').close();
   saveRoster();
 };
@@ -546,6 +571,39 @@ byId('cancel').onclick = () => byId('editor').close();
 byId('add').onclick = () => openEditor();
 byId('game-tab').onclick = () => showSettings(false);
 byId('settings-tab').onclick = () => showSettings(true);
+byId('reset-game').onclick = () => {
+  if (spinning || !round) return;
+  if (round.revealed && !confirm(`Reset the draw for ${activeEvent.name}?`)) return;
+  round = null;
+  firstPlayerId = '';
+  gameMessage = '';
+  persist();
+  renderGame();
+  if (players.length >= 2) byId('first-player').focus();
+};
+byId('event-select').onchange = event => switchEvent(events.find(item => item.id === event.target.value));
+byId('add-event').onclick = () => {
+  const input = byId('event-name');
+  input.value = '';
+  input.setCustomValidity('');
+  byId('event-editor').showModal();
+};
+byId('event-name').oninput = event => event.target.setCustomValidity('');
+byId('cancel-event').onclick = () => byId('event-editor').close();
+byId('event-form').onsubmit = event => {
+  event.preventDefault();
+  const input = byId('event-name');
+  const name = input.value.trim();
+  if (!name || events.some(item => item.name.toLowerCase() === name.toLowerCase())) {
+    input.setCustomValidity(name ? 'Use a distinct name for each event.' : 'Enter an event name.');
+    input.reportValidity();
+    return;
+  }
+  const added = { id: newId(), name, players: [], families: [], round: null };
+  events.push(added);
+  byId('event-editor').close();
+  switchEvent(added);
+};
 byId('fullscreen-tab').onclick = async () => {
   showSettings(false);
   showFullScreen(true);
@@ -581,6 +639,16 @@ byId('stage').onkeydown = event => {
 byId('first-player').onchange = event => {
   firstPlayerId = event.target.value;
   gameMessage = '';
+  persist();
   renderGame();
 };
+events = saved?.events?.length ? saved.events : [{
+  id: 'original-event',
+  name: saved?.players?.length ? 'Binadus Family Day' : 'Gift Exchange',
+  players: saved?.players ?? [],
+  families: saved?.families ?? [],
+  round: saved?.round ?? null
+}];
+openEvent(events.find(event => event.id === saved?.activeEventId) ?? events[0]);
+if (saved) persist();
 renderGame();
