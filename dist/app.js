@@ -250,7 +250,7 @@ function spin() {
   byId('action').textContent = 'Drawing…';
   byId('game-status').textContent = 'Drawing a recipient…';
   renderFullScreenControls();
-  const duration = 15000;
+  const duration = 10000;
   const started = performance.now();
   let frame = 0;
   function tick() {
