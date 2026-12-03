@@ -445,13 +445,13 @@ function openCropEditor() {
   byId('crop-editor').showModal();
 }
 
-byId('crop-selection').onpointerdown = event => {
+byId('crop-stage').onpointerdown = event => {
   const image = byId('crop-image');
   const rect = image.getBoundingClientRect();
   cropDrag = { startX: event.clientX, startY: event.clientY, x: cropBox.x, y: cropBox.y, rect };
   event.currentTarget.setPointerCapture(event.pointerId);
 };
-byId('crop-selection').onpointermove = event => {
+byId('crop-stage').onpointermove = event => {
   if (!cropDrag) return;
   const side = Math.min(cropDrag.rect.width, cropDrag.rect.height) * cropBox.size;
   cropBox.x = Math.max(0, Math.min(1 - side / cropDrag.rect.width,
@@ -460,8 +460,8 @@ byId('crop-selection').onpointermove = event => {
     cropDrag.y + (event.clientY - cropDrag.startY) / cropDrag.rect.height));
   placeCropSelection();
 };
-byId('crop-selection').onpointerup = () => { cropDrag = null; };
-byId('crop-selection').onpointercancel = () => { cropDrag = null; };
+byId('crop-stage').onpointerup = () => { cropDrag = null; };
+byId('crop-stage').onpointercancel = () => { cropDrag = null; };
 byId('apply-crop').onclick = () => {
   const image = byId('crop-image');
   const side = Math.min(image.naturalWidth, image.naturalHeight) * cropBox.size;
