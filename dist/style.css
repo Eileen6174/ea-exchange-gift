@@ -9,7 +9,7 @@ nav{display:flex;gap:4px}
 button{font:inherit;font-size:.9rem;font-weight:700;border:1px solid var(--line);background:#231934;color:inherit;border-radius:10px;padding:9px 14px;cursor:pointer}
 button:hover:not(:disabled),button[aria-pressed=true]{background:#45305d}
 button:disabled{opacity:.55;cursor:default}
-button:focus-visible,input:focus-visible{outline:2px solid #ebafff;outline-offset:3px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #ebafff;outline-offset:3px}
 main{width:min(850px,calc(100% - 32px));margin:auto;padding:45px 0}
 .intro{text-align:center;margin-bottom:26px}
 h1{margin:0;font:700 clamp(2.65rem,8vw,4.75rem)/1.04 Georgia,serif;letter-spacing:-.05em}
@@ -28,6 +28,8 @@ progress::-webkit-progress-bar{background:#372949}progress::-webkit-progress-val
 .portrait.revealed{border-color:#f9d698;box-shadow:0 0 20px #e8bc6c65}
 .gift{align-self:center;font-size:clamp(1.15rem,5vw,2.2rem)}
 .status{min-height:1.5em;color:var(--muted);margin:17px 0}
+#first-player-field{display:grid;gap:6px;width:min(260px,100%);margin:0 auto 16px;text-align:left;color:var(--muted);font-size:.9rem}
+select{width:100%;font:inherit;color:#f7f4ff;background:#231934;border:1px solid var(--line);border-radius:10px;padding:9px 34px 9px 12px;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:right 16px center,right 11px center;background-size:5px 5px;background-repeat:no-repeat}
 .primary{background:var(--accent);color:#281436;border-color:transparent;padding:10px 19px}
 .primary:hover:not(:disabled){background:#fff1ff}
 .panel{margin-top:18px}

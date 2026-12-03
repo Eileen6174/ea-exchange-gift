@@ -16,6 +16,12 @@ let editing = null;
 let photo = '';
 let photoRequest = 0;
 let gameMessage = '';
+let firstPlayerId = '';
+if (round && !round.order && round.turn !== players.length) {
+  round = null;
+  gameMessage = 'Choose the first gift giver to start a new draw with the updated turn order.';
+  persist();
+}
 
 function persist() {
   try {
@@ -39,30 +45,32 @@ function eligible(giver, recipient) {
   return giver.id !== recipient.id && !giver.excludes.includes(recipient.id);
 }
 
-function assign(group) {
-  const candidates = group.map(giver => shuffled(group.map((_, index) => index)
-    .filter(index => eligible(giver, group[index]))));
-  const owners = new Map();
+function findOrder(group, first) {
+  const indices = group.map((_, index) => index);
+  const candidates = group.map(giver => shuffled(indices.filter(index => eligible(giver, group[index]))));
+  const order = [first];
+  const remaining = new Set(indices.filter(index => index !== first));
 
-  // Move an earlier giver to another recipient whenever it frees up a match.
-  function match(giver, visited) {
+  function extend(giver) {
+    if (!remaining.size) return candidates[giver].includes(first);
+
+    // Each player still to be placed needs both an incoming and an outgoing gift.
+    for (const player of remaining) {
+      if (!candidates[player].some(next => next === first || remaining.has(next))) return false;
+      if (!candidates[giver].includes(player) &&
+          !Array.from(remaining).some(previous => candidates[previous].includes(player))) return false;
+    }
     for (const recipient of candidates[giver]) {
-      if (visited.has(recipient)) continue;
-      visited.add(recipient);
-      if (!owners.has(recipient) || match(owners.get(recipient), visited)) {
-        owners.set(recipient, giver);
-        return true;
-      }
+      if (!remaining.delete(recipient)) continue;
+      order.push(recipient);
+      if (extend(recipient)) return true;
+      order.pop();
+      remaining.add(recipient);
     }
     return false;
   }
 
-  for (const giver of shuffled(group.map((_, index) => index))) {
-    if (!match(giver, new Set())) return null;
-  }
-  const assignments = [];
-  for (const [recipient, giver] of owners) assignments[giver] = recipient;
-  return assignments;
+  return extend(first) ? order : null;
 }
 
 function portrait(element, player, fallback = '?') {
@@ -82,9 +90,19 @@ function renderGame() {
   const total = players.length;
   const count = round?.revealed ?? 0;
   const completed = Boolean(round && round.turn === total);
-  const giver = round && players[completed ? total - 1 : round.turn];
+  const turn = completed ? total - 1 : round?.turn;
+  const giverIndex = round?.order?.[turn] ?? turn;
+  const giver = round && players[giverIndex];
   const hasReveal = Boolean(round && (completed || count > round.turn));
-  const recipient = hasReveal ? players[round.assignments[completed ? total - 1 : round.turn]] : null;
+  const recipient = hasReveal ? players[round.assignments[giverIndex]] : null;
+  const canSelectFirst = total >= 2 && (!round || completed);
+  const select = byId('first-player');
+  byId('first-player-field').hidden = !canSelectFirst;
+  if (canSelectFirst) {
+    select.replaceChildren(new Option('Choose a player', ''), ...players.map(player => new Option(player.name, player.id)));
+    if (!players.some(player => player.id === firstPlayerId)) firstPlayerId = '';
+    select.value = firstPlayerId;
+  }
   byId('count').textContent = `${count} of ${total} revealed`;
   byId('progress').max = total || 1;
   byId('progress').value = count;
@@ -96,17 +114,18 @@ function renderGame() {
   byId('game-status').textContent = gameMessage || (completed ? 'Everyone has a gift to give and a gift to receive.' :
     recipient ? `${giver.name} gives a gift to ${recipient.name}.` :
     round ? `It’s ${giver.name}’s turn.` :
-    total < 2 ? 'Add at least two players in Settings to begin.' : 'Ready to start the draw.');
+    total < 2 ? 'Add at least two players in Settings to begin.' : 'Choose who will give the first gift.');
   const action = byId('action');
-  action.disabled = spinning;
-  action.textContent = completed ? 'Start a new draw' : hasReveal ? (count === total ? 'Finish draw' : 'Next player') :
+  action.disabled = spinning || (canSelectFirst && !firstPlayerId);
+  action.textContent = completed ? 'Start a new draw' : hasReveal ? (count === total ? 'Finish draw' : `Continue with ${recipient.name}`) :
     round ? 'Spin to reveal' : total < 2 ? 'Go to Settings' : 'Start draw';
 
   byId('results').hidden = !completed;
   if (completed) {
-    byId('pairings').replaceChildren(...players.map((player, index) => {
+    const order = round.order ?? players.map((_, index) => index);
+    byId('pairings').replaceChildren(...order.map(index => {
       const item = document.createElement('li');
-      item.textContent = `${player.name} gives to ${players[round.assignments[index]].name}`;
+      item.textContent = `${players[index].name} gives to ${players[round.assignments[index]].name}`;
       return item;
     }));
   }
@@ -123,8 +142,8 @@ function showSettings(open) {
 }
 
 function spin() {
-  const giver = players[round.turn];
-  const taken = new Set(round.assignments.slice(0, round.turn));
+  const giver = players[round.order[round.turn]];
+  const taken = new Set(round.order.slice(0, round.turn).map(index => round.assignments[index]));
   const possible = shuffled(players.filter((player, index) => !taken.has(index) && eligible(giver, player)));
   const finish = () => {
     round.revealed = round.turn + 1;
@@ -143,13 +162,21 @@ function spin() {
   byId('action').disabled = true;
   byId('action').textContent = 'Drawing…';
   byId('game-status').textContent = 'Drawing a recipient…';
+  const duration = 15000;
+  const started = performance.now();
   let frame = 0;
   function tick() {
-    const player = possible[frame % possible.length];
-    portrait(byId('recipient-photo'), player);
-    byId('recipient-name').textContent = player.name;
+    const elapsed = performance.now() - started;
+    if (elapsed >= duration) {
+      finish();
+      return;
+    }
+    const player = possible.length > 1 ? possible[frame % possible.length] : null;
+    portrait(byId('recipient-photo'), player, frame % 2 ? '✦' : '?');
+    byId('recipient-name').textContent = player?.name ?? 'Drawing…';
     frame++;
-    setTimeout(frame === 15 ? finish : tick, 55 + frame * 8);
+    const delay = 65 + 1100 * (elapsed / duration) ** 3;
+    setTimeout(tick, Math.min(delay, duration - elapsed));
   }
   tick();
 }
@@ -162,11 +189,17 @@ byId('action').onclick = () => {
       showSettings(true);
       return;
     }
-    const assignments = assign(players);
-    if (!assignments) {
-      gameMessage = 'These exclusions leave no complete draw. Update the exclusions in Settings and try again.';
+    const first = players.findIndex(player => player.id === firstPlayerId);
+    if (first === -1) return;
+    const order = findOrder(players, first);
+    if (!order) {
+      gameMessage = 'These exclusions prevent a draw where each recipient can give next. Update the exclusions in Settings and try again.';
     } else {
-      round = { assignments, turn: 0, revealed: 0 };
+      const assignments = [];
+      order.forEach((giver, index) => {
+        assignments[giver] = order[(index + 1) % order.length];
+      });
+      round = { order, assignments, turn: 0, revealed: 0 };
       persist();
     }
   } else if (round.revealed > round.turn) {
@@ -325,4 +358,9 @@ byId('cancel').onclick = () => byId('editor').close();
 byId('add').onclick = () => openEditor();
 byId('game-tab').onclick = () => showSettings(false);
 byId('settings-tab').onclick = () => showSettings(true);
+byId('first-player').onchange = event => {
+  firstPlayerId = event.target.value;
+  gameMessage = '';
+  renderGame();
+};
 renderGame();
