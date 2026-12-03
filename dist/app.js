@@ -447,6 +447,17 @@ function resetPhotoEditor() {
   placeCropSelection();
 }
 
+function getFrameMetrics() {
+  const stage = byId('crop-stage').getBoundingClientRect();
+  const frame = byId('fixed-frame').getBoundingClientRect();
+  return {
+    x: frame.left - stage.left,
+    y: frame.top - stage.top,
+    width: frame.width,
+    height: frame.height
+  };
+}
+
 function openCropEditor() {
   if (!photoSource) return;
   const image = byId('crop-image');
@@ -456,12 +467,12 @@ function openCropEditor() {
       resetPhotoEditor();
       const saved = photoAdjustment;
       if (saved) {
-        const stage = byId('crop-stage');
+        const frame = getFrameMetrics();
         editorImage = {
-          x: saved.x * stage.clientWidth,
-          y: saved.y * stage.clientHeight,
-          width: saved.width * stage.clientWidth,
-          height: saved.height * stage.clientHeight
+          x: frame.x + saved.x * frame.width,
+          y: frame.y + saved.y * frame.height,
+          width: saved.width * frame.width,
+          height: saved.height * frame.height
         };
         placeCropSelection();
       }
@@ -533,23 +544,23 @@ document.addEventListener('pointercancel', () => { cropDrag = null; resizeDrag =
 byId('reset-crop').onclick = resetPhotoEditor;
 byId('apply-crop').onclick = () => {
   if (!editorImage) return;
-  const stage = byId('crop-stage');
+  const frame = getFrameMetrics();
   const image = byId('crop-image');
   const canvas = document.createElement('canvas');
   canvas.width = 600;
   canvas.height = 800;
-  const scale = canvas.width / stage.clientWidth;
+  const scale = canvas.width / frame.width;
   canvas.getContext('2d').drawImage(image,
-    editorImage.x * scale, editorImage.y * scale,
+    (editorImage.x - frame.x) * scale, (editorImage.y - frame.y) * scale,
     editorImage.width * scale, editorImage.height * scale);
   photo = canvas.toDataURL('image/webp', 0.88);
   photoSource = photoSource || photo;
   editing = editing || {};
   photoAdjustment = {
-    x: editorImage.x / stage.clientWidth,
-    y: editorImage.y / stage.clientHeight,
-    width: editorImage.width / stage.clientWidth,
-    height: editorImage.height / stage.clientHeight
+    x: (editorImage.x - frame.x) / frame.width,
+    y: (editorImage.y - frame.y) / frame.height,
+    width: editorImage.width / frame.width,
+    height: editorImage.height / frame.height
   };
   byId('crop-editor').close();
   updatePhoto();

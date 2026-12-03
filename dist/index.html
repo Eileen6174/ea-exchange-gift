@@ -70,7 +70,12 @@
 <dialog id="crop-editor" aria-labelledby="crop-editor-title">
   <form id="crop-form">
     <h2 id="crop-editor-title">Adjust photo</h2>
-    <div id="crop-stage"><img id="crop-image" alt="Photo adjustment preview" draggable="false"><div id="crop-selection" aria-hidden="true"><button type="button" class="crop-handle nw" data-handle="nw" aria-label="Resize from top left"></button><button type="button" class="crop-handle ne" data-handle="ne" aria-label="Resize from top right"></button><button type="button" class="crop-handle sw" data-handle="sw" aria-label="Resize from bottom left"></button><button type="button" class="crop-handle se" data-handle="se" aria-label="Resize from bottom right"></button></div></div>
+    <div id="crop-stage">
+      <img id="crop-image" alt="Photo adjustment preview" draggable="false">
+      <div id="photo-overlay" aria-hidden="true"></div>
+      <div id="fixed-frame" aria-hidden="true"></div>
+      <div id="crop-selection" aria-hidden="true"><button type="button" class="crop-handle nw" data-handle="nw" aria-label="Resize from top left"></button><button type="button" class="crop-handle ne" data-handle="ne" aria-label="Resize from top right"></button><button type="button" class="crop-handle sw" data-handle="sw" aria-label="Resize from bottom left"></button><button type="button" class="crop-handle se" data-handle="se" aria-label="Resize from bottom right"></button></div>
+    </div>
     <p class="status">Drag the photo to move it. Drag a corner handle to resize it.</p>
     <div class="dialog-actions"><button type="button" id="reset-crop">Reset</button><button type="button" id="cancel-crop">Cancel</button><button type="button" class="primary" id="apply-crop">Save photo</button></div>
   </form>
