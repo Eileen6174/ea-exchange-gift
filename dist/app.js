@@ -26,6 +26,12 @@ if (round && !round.order && round.turn !== players.length) {
   gameMessage = 'Choose the first gift giver to start a new draw with the updated turn order.';
   persist();
 }
+if (round && round.turn < players.length &&
+    players.some((giver, index) => !eligible(giver, players[round.assignments[index]]))) {
+  round = null;
+  gameMessage = 'The previous draw included a gift within the same family. Choose the first gift giver to start a new draw.';
+  persist();
+}
 
 function persist() {
   try {
@@ -48,7 +54,7 @@ function shuffled(items) {
 function eligible(giver, recipient) {
   const family = familyKey(recipient.family);
   return giver.id !== recipient.id && !giver.excludes.includes(recipient.id) &&
-    (!family || !giver.excludedFamilies?.includes(family));
+    (!family || (family !== familyKey(giver.family) && !giver.excludedFamilies?.includes(family)));
 }
 
 function familyKey(name = '') {
@@ -278,7 +284,13 @@ function renderPlayers() {
     const exclusions = document.createElement('p');
     const names = players.filter(other => player.excludes.includes(other.id)).map(other => other.name);
     exclusions.textContent = names.length ? `Excludes ${names.join(', ')}` : 'No exclusions';
-    const excludedGroups = (player.excludedFamilies ?? []).map(key => groups.get(key) ?? key);
+    const ownFamily = familyKey(player.family);
+    const keys = new Set(player.excludedFamilies ?? []);
+    if (ownFamily) keys.add(ownFamily);
+    const excludedGroups = Array.from(keys, key => {
+      const name = groups.get(key) ?? key;
+      return key === ownFamily ? `${name} (own family)` : name;
+    });
     if (excludedGroups.length) {
       exclusions.textContent = [names.length ? `People · ${names.join(', ')}` : '',
         `Excluded groups · ${excludedGroups.join(', ')}`].filter(Boolean).join(' | ');
@@ -355,6 +367,11 @@ function checkedValues(id) {
   return Array.from(byId(id).querySelectorAll('input:checked'), item => item.value);
 }
 
+function selectedFamilyExclusions() {
+  return Array.from(byId('family-exclusions').querySelectorAll('input[data-selected], input:checked:not(:disabled)'),
+    item => item.value);
+}
+
 function exclusionChoice(value, name, checked) {
   const label = document.createElement('label');
   const input = document.createElement('input');
@@ -367,10 +384,20 @@ function exclusionChoice(value, name, checked) {
 
 function renderFamilyChoices(selected) {
   const groups = familyGroups();
+  const ownFamily = byId('family-group').value;
   for (const key of selected) {
     if (!groups.has(key)) groups.set(key, key);
   }
-  const choices = Array.from(groups, ([key, name]) => exclusionChoice(key, name, selected.includes(key)));
+  const choices = Array.from(groups, ([key, name]) => {
+    const own = key === ownFamily;
+    const label = exclusionChoice(key, own ? `${name} (own family)` : name, own || selected.includes(key));
+    if (own) {
+      const checkbox = label.firstChild;
+      checkbox.disabled = true;
+      if (selected.includes(key)) checkbox.dataset.selected = '';
+    }
+    return label;
+  });
   byId('family-exclusions').replaceChildren(...(choices.length ? choices : ['Add a family group to set group exclusions.']));
 }
 
@@ -487,6 +514,7 @@ byId('player-name').oninput = event => {
   event.target.setCustomValidity('');
   updatePhoto();
 };
+byId('family-group').onchange = () => renderFamilyChoices(selectedFamilyExclusions());
 byId('player-form').onsubmit = event => {
   event.preventDefault();
   if (byId('save').disabled) return;
@@ -499,7 +527,7 @@ byId('player-form').onsubmit = event => {
   }
   const family = familyGroups().get(byId('family-group').value) ?? '';
   const details = { name, photo, family, excludes: checkedValues('exclusions'),
-    excludedFamilies: checkedValues('family-exclusions') };
+    excludedFamilies: selectedFamilyExclusions() };
   if (editing) Object.assign(editing, details);
   else {
     const bytes = crypto.getRandomValues(new Uint32Array(4));
