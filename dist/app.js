@@ -159,7 +159,11 @@ function renderGame() {
 function renderFullScreenControls() {
   const stage = byId('stage');
   const hint = byId('fullscreen-hint');
+  const start = byId('fullscreen-start');
   const active = fullScreen && round && round.turn < players.length;
+  start.hidden = !fullScreen || Boolean(active);
+  start.disabled = players.length < 2 || !firstPlayerId;
+  start.textContent = round && !active ? 'Start a new draw' : 'Start draw';
   hint.hidden = !fullScreen;
   if (active) {
     stage.setAttribute('role', 'button');
@@ -172,7 +176,9 @@ function renderFullScreenControls() {
     stage.removeAttribute('aria-label');
     stage.removeAttribute('aria-disabled');
     stage.removeAttribute('tabindex');
-    hint.textContent = round ? '' : 'Exit full screen to choose the first gift giver and start the draw.';
+    hint.textContent = !fullScreen || !start.disabled ? '' :
+      players.length < 2 ? 'Exit full screen to add at least two players in Settings.' :
+      'Exit full screen to choose the first gift giver.';
   }
 }
 
@@ -552,6 +558,10 @@ byId('fullscreen-tab').onclick = async () => {
 byId('exit-fullscreen').onclick = () => {
   showFullScreen(false);
   if (document.fullscreenElement) document.exitFullscreen();
+};
+byId('fullscreen-start').onclick = () => {
+  byId('action').click();
+  if (round && round.turn < players.length) byId('stage').focus();
 };
 document.addEventListener('fullscreenchange', () => {
   if (fullScreen && !document.fullscreenElement) showFullScreen(false);
