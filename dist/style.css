@@ -277,15 +277,15 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   padding:clamp(18px,4vh,48px) 16px;
 }
 .game-fullscreen #game .portrait{
-  width:100%;
+  width:auto;
   height:100%;
   min-height:0;
   max-width:100%;
-  aspect-ratio:auto;
+  aspect-ratio:3 / 4;
   border-radius:16px;
   font-size:clamp(3rem,10vw,8rem);
 }
-.game-fullscreen .portrait img{object-fit:contain}
+.game-fullscreen .portrait img{object-fit:cover}
 .game-fullscreen .person h2,
 .game-fullscreen .person strong{
   padding:6px 14px;
