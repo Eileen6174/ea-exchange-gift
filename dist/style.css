@@ -726,7 +726,7 @@ body:not(.game-fullscreen) #game .person strong{
   .game-fullscreen progress{height:4px;margin:2px 0 4px}
   .game-fullscreen .stage{min-height:0;gap:8px}
   .game-fullscreen #game .person{
-    height:min(48dvh,190px);
+    height:min(62dvh,250px);
     min-height:0;
     gap:4px;
     padding:5px;
@@ -734,7 +734,7 @@ body:not(.game-fullscreen) #game .person strong{
   }
   .game-fullscreen #game .portrait{border-width:2px;border-radius:8px}
   .game-fullscreen .person h2{font-size:.65rem;padding:2px 5px}
-  .game-fullscreen .person strong{font-size:.72rem;padding:2px 5px}
+  .game-fullscreen .person strong{grid-row:3;align-self:end;font-size:.78rem;padding:3px 5px}
   .game-fullscreen .gift{font-size:1.2rem}
   .game-fullscreen .status{min-height:1em;margin:2px 0;font-size:.62rem}
   .game-fullscreen #fullscreen-hint{min-height:1em;font-size:.58rem}
