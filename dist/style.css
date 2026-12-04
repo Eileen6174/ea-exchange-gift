@@ -136,7 +136,18 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
 .game-fullscreen .person{padding-block:clamp(12px,4vh,40px);font-size:clamp(1rem,3vw,2rem)}
 .game-fullscreen .stage[role=button]:not([aria-disabled=true]){cursor:pointer}
 .game-fullscreen .stage[role=button]:not([aria-disabled=true]):hover .person{border-color:var(--accent)}
-#exit-fullscreen{position:fixed;z-index:1;top:12px;right:16px}
+#exit-fullscreen{
+  position:fixed;
+  z-index:1000;
+  top:max(8px,env(safe-area-inset-top));
+  right:max(8px,env(safe-area-inset-right));
+  min-width:44px;
+  min-height:44px;
+  padding:7px 10px;
+  pointer-events:auto;
+  touch-action:manipulation;
+  box-shadow:0 4px 16px #0009;
+}
 #fullscreen-hint{min-height:1.5em;color:var(--accent);font-size:.9rem}
 @media(max-width:640px){
   .intro{min-height:0;padding-top:calc((100vw - 36px) / 5);background-size:100% 100%}
