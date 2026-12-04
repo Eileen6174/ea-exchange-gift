@@ -170,6 +170,27 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
     transform:rotate(90deg);
     box-shadow:0 0 22px #ffd47455;
   }
+  body.forced-landscape{
+    position:fixed;
+    top:0;
+    left:0;
+    width:100vh;
+    height:100vw;
+    min-height:0;
+    overflow:auto;
+    transform:rotate(90deg) translateY(-100%);
+    transform-origin:top left;
+  }
+  body.forced-landscape>.orientation-notice{display:none}
+  body.forced-landscape>.top{display:flex}
+  body.forced-landscape>main{display:block}
+  body.forced-landscape>.snow{display:block}
+  body.forced-landscape .top{min-height:44px;padding:5px 10px;gap:5px;flex-wrap:nowrap}
+  body.forced-landscape .brand{font-size:.82rem}
+  body.forced-landscape .brand img{width:22px;height:22px}
+  body.forced-landscape nav{gap:3px;flex-wrap:nowrap}
+  body.forced-landscape nav button{padding:5px 7px;font-size:.68rem;white-space:nowrap}
+  body.forced-landscape main{width:calc(100% - 16px);padding:4px 0 8px}
 }
 
 /* Compact phone layout for the supported landscape orientation. */

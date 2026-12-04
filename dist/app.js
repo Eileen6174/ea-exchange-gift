@@ -29,12 +29,22 @@ let firstPlayerId = '';
 let fullScreen = false;
 
 async function requestLandscapeMode() {
+  let locked = false;
   try {
     const installed = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
-    if (!installed && !document.fullscreenElement) await document.documentElement.requestFullscreen?.();
-    await screen.orientation?.lock?.('landscape');
+    if (!installed && !document.fullscreenElement) {
+      if (!document.documentElement.requestFullscreen) throw new Error('Fullscreen is unavailable.');
+      await document.documentElement.requestFullscreen();
+    }
+    if (!screen.orientation?.lock) throw new Error('Orientation locking is unavailable.');
+    await screen.orientation.lock('landscape');
+    locked = true;
   } catch {
-    // Browsers that do not support orientation locking keep the rotate-device prompt visible.
+    // Safari and some embedded browsers do not expose fullscreen orientation locking.
+  }
+  if (!locked && matchMedia('(orientation: portrait)').matches) {
+    document.body.classList.add('forced-landscape');
+    requestAnimationFrame(fitEventNames);
   }
 }
 
@@ -1004,6 +1014,9 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refreshLicenseValidity();
 });
 window.addEventListener('resize', () => requestAnimationFrame(fitEventNames));
+matchMedia('(orientation: landscape)').addEventListener?.('change', event => {
+  if (event.matches) document.body.classList.remove('forced-landscape');
+});
 
 if (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches) {
   requestLandscapeMode();
