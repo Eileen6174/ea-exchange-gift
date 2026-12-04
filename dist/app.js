@@ -627,19 +627,16 @@ function renderSettings() {
   const history = [...(activeEvent.history ?? [])].reverse();
   byId('clear-history').disabled = !history.length;
   const historyRows = history.map(draw => {
-    const entry = document.createElement('article');
+    const entry = document.createElement('div');
     entry.className = 'history-entry';
-    const heading = document.createElement('h3');
     const completed = new Date(draw.completedAt);
-    heading.textContent = Number.isNaN(completed.getTime()) ? 'Completed draw' :
-      completed.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-    const list = document.createElement('ol');
-    list.append(...draw.pairings.map(pairing => {
-      const item = document.createElement('li');
-      item.textContent = `${pairing.giver} gives to ${pairing.recipient}`;
-      return item;
-    }));
-    entry.append(heading, list);
+    const date = Number.isNaN(completed.getTime()) ? 'Completed draw' :
+      completed.toLocaleDateString(undefined, { dateStyle: 'long' });
+    const button = document.createElement('button');
+    button.className = 'history-date';
+    button.textContent = date;
+    button.onclick = () => openHistoryDialog(draw, date);
+    entry.append(button);
     return entry;
   });
   if (!historyRows.length) {
@@ -649,6 +646,17 @@ function renderSettings() {
     historyRows.push(empty);
   }
   byId('draw-history').replaceChildren(...historyRows);
+}
+
+function openHistoryDialog(draw, date) {
+  byId('history-dialog-title').textContent = date;
+  byId('history-event-name').textContent = activeEvent.name;
+  byId('history-pairings').replaceChildren(...draw.pairings.map(pairing => {
+    const item = document.createElement('li');
+    item.textContent = `${pairing.giver} gives to ${pairing.recipient}`;
+    return item;
+  }));
+  byId('history-dialog').showModal();
 }
 
 function switchEvent(event) {
@@ -976,6 +984,8 @@ byId('clear-history').onclick = () => {
   persist();
   renderSettings();
 };
+byId('close-history').onclick = () => byId('history-dialog').close();
+byId('print-history').onclick = () => window.print();
 byId('rotate-landscape').onclick = () => requestLandscapeMode(true);
 if (!document.documentElement.requestFullscreen || !screen.orientation?.lock) {
   byId('rotate-landscape').textContent = 'Rotate phone sideways';

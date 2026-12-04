@@ -96,11 +96,15 @@ select{width:100%;font:inherit;color:#fff8e8;background:#154936;border:1px solid
 .section-head,.section-actions,.player,.dialog-actions,.photo-tools{display:flex;align-items:center;gap:10px}
 .section-head{justify-content:space-between;flex-wrap:wrap}
 .section-actions{flex-wrap:wrap;justify-content:flex-end}
+.compact-action{padding:5px 9px;font-size:.72rem;border-radius:8px}
 .import-status{min-height:1.4em;margin-top:8px;color:var(--muted);font-size:.9rem}
-.history-entry{border-top:1px solid var(--line);padding:12px 0}
+.history-entry{border-top:1px solid var(--line);padding:8px 0}
 .history-entry:first-child{margin-top:10px}
-.history-entry h3{margin:0 0 6px;font-size:1rem;color:var(--accent)}
-.history-entry ol{margin-top:0}
+.history-date{width:100%;text-align:left;color:var(--accent)}
+#history-dialog{width:min(560px,calc(100% - 24px))}
+#history-dialog-title{padding-right:38px}
+#history-event-name{margin:5px 0 18px;color:var(--muted)}
+#history-pairings{margin:0 0 20px}
 .player{border-top:1px solid var(--line);padding:12px 0;flex-wrap:wrap}
 .player:first-child{margin-top:14px}
 .player-info{flex:1;min-width:100px;overflow-wrap:anywhere}
@@ -262,6 +266,26 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   .admin-panel{width:min(500px,calc(100% - 20px));margin-top:7px}
   .admin-panel form{grid-template-columns:1fr 1fr;align-items:end;gap:8px;margin-top:8px}
   .admin-panel form button{grid-column:1/-1}
+}
+
+@media print{
+  body>*:not(#history-dialog){display:none!important}
+  #history-dialog{
+    position:static;
+    display:block;
+    width:100%;
+    max-width:none;
+    max-height:none;
+    margin:0;
+    padding:0;
+    border:0;
+    color:#000;
+    background:#fff;
+    box-shadow:none;
+  }
+  #history-dialog::backdrop{display:none}
+  #history-event-name{color:#333}
+  .no-print{display:none!important}
 }
 
 :root[data-theme="event"]{
