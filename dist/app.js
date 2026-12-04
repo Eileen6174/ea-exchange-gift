@@ -217,18 +217,26 @@ async function hydrateCloudPhotos(state) {
   const response = await cloudPhotoRequest('?select=player_id,photo');
   if (!response.ok) throw new Error(`Photo load failed (${response.status}).`);
   const savedPhotos = new Map((await response.json()).map(row => [row.player_id, row.photo]));
+  const devicePhotos = new Map(events.flatMap(event => event.players ?? [])
+    .filter(player => player.photo).map(player => [player.id, player.photo]));
   const legacyPhotos = [];
+  let containedEmbeddedPhotos = false;
   for (const event of state.events ?? []) {
     for (const player of event.players ?? []) {
+      const embeddedPhoto = player.photo;
+      if (embeddedPhoto) containedEmbeddedPhotos = true;
       if (savedPhotos.has(player.id)) player.photo = savedPhotos.get(player.id);
-      else if (player.photo) legacyPhotos.push(player);
-      else player.photo = '';
+      else if (embeddedPhoto) legacyPhotos.push(player);
+      else if (devicePhotos.has(player.id)) {
+        player.photo = devicePhotos.get(player.id);
+        legacyPhotos.push(player);
+      } else player.photo = '';
     }
   }
   for (const player of legacyPhotos) {
     if (!await saveCloudPhoto(player)) throw new Error('Existing photo migration failed.');
   }
-  return legacyPhotos.length > 0;
+  return containedEmbeddedPhotos || legacyPhotos.length > 0;
 }
 
 async function saveStatePhotos(state) {
@@ -984,7 +992,7 @@ byId('player-form').onsubmit = async event => {
   saveRoster();
   clearTimeout(cloudSaveTimer);
   const photoSaved = await saveCloudPhoto(savedPlayer);
-  const stateSaved = await saveCloudState(stateSnapshot());
+  const stateSaved = photoSaved ? await saveCloudState(stateSnapshot()) : false;
   setPlayerSaveDisabled(false);
   if (!photoSaved || !stateSaved) {
     byId('editor-status').textContent = 'Online save failed. Check the database setup and try Save player again.';
