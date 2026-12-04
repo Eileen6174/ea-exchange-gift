@@ -1,0 +1,7 @@
+services:
+  - type: web
+    runtime: static
+    name: ea-exchange-gift
+    buildCommand: echo "EA Exchange Gift static files are ready"
+    staticPublishPath: ./dist
+    autoDeploy: true

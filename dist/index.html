@@ -3,15 +3,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Set up your group and draw gift recipients one at a time.">
-<title>Gift Circle</title>
+<title>EA Exchange Gift</title>
 <link rel="stylesheet" href="style.css">
+<script defer src="xlsx.full.min.js"></script>
 <script defer src="app.js"></script>
 <div class="snow" aria-hidden="true"></div>
-<header class="top"><div class="brand"><span aria-hidden="true">🎁</span> Gift Circle</div><nav aria-label="Main navigation"><button id="game-tab" aria-pressed="true">Gift Draw</button><button id="settings-tab" aria-pressed="false">Settings</button><button id="fullscreen-tab">Full screen</button></nav></header>
+<div class="orientation-notice" role="status">
+  <div class="orientation-device" aria-hidden="true"></div>
+  <h1>Rotate your device</h1>
+  <p>EA Exchange Gift is designed for landscape mode on mobile devices.</p>
+</div>
+<header class="top"><div class="brand"><span aria-hidden="true">🎁</span> EA Exchange Gift</div><nav aria-label="Main navigation"><button id="game-tab" aria-pressed="true">Gift Draw</button><button id="settings-tab" aria-pressed="false">Settings</button><button id="admin-tab" aria-pressed="false">Admin</button><button id="fullscreen-tab">Full screen</button></nav></header>
 <main>
   <section id="game">
     <button id="exit-fullscreen" hidden>Exit full screen</button>
-    <div class="intro"><div class="intro-copy"><div class="holiday-trim" aria-hidden="true">✦ ❄ ✦</div><h1 id="event-heading">Gift Exchange</h1></div></div>
+    <div class="christmas-decorations" aria-hidden="true">
+      <img class="christmas-decoration christmas-santa" src="christmas-santa-premium.png" alt="">
+      <img class="christmas-decoration christmas-tree" src="christmas-tree-premium.png" alt="">
+    </div>
+    <div class="intro"><div class="intro-copy"><h1 id="event-heading">Gift Exchange</h1></div></div>
     <div class="board">
       <div class="progress"><span id="count"></span><h1 id="fullscreen-event-name">Gift Exchange</h1><progress id="progress" value="0" max="1" aria-label="Draw progress"></progress></div>
       <div class="stage" id="stage">
@@ -31,23 +41,45 @@
     <div id="results" class="panel" hidden><h2>Gift pairings</h2><ol id="pairings"></ol></div>
   </section>
   <section id="settings" hidden>
-    <div class="intro"><div class="intro-copy"><div class="holiday-trim" aria-hidden="true">✦ ❄ ✦</div><h1>Settings</h1><p>Manage events, players, family groups, and recipient exclusions.</p></div></div>
+    <div class="christmas-decorations" aria-hidden="true">
+      <img class="christmas-decoration christmas-santa" src="christmas-santa-premium.png" alt="">
+      <img class="christmas-decoration christmas-tree" src="christmas-tree-premium.png" alt="">
+    </div>
+    <div class="intro"><div class="intro-copy"><h1>Settings</h1><p>Manage events, players, family groups, and recipient exclusions.</p></div></div>
     <div class="panel event-panel">
       <label for="event-select">Current event</label>
       <select id="event-select"></select>
-      <button class="primary" id="add-event">Add event</button>
+      <div class="event-actions"><button class="primary" id="add-event">Add event</button><button id="edit-event">Edit name</button><button id="delete-event">Delete event</button></div>
       <label for="theme-select">Theme</label>
       <select id="theme-select">
         <option value="christmas">Christmas</option>
         <option value="event">Event</option>
       </select>
     </div>
-    <div class="panel" id="players-panel"><div class="section-head"><h2>Players <span id="player-count"></span></h2><button class="primary" id="add">Add player</button></div><div id="players"></div></div>
+    <div class="panel" id="players-panel"><div class="section-head"><h2>Players <span id="player-count"></span></h2><div class="section-actions"><button id="download-player-template">Download template</button><button id="import-players">Import Excel</button><button class="primary" id="add">Add player</button></div><input id="player-import-file" type="file" accept=".xlsx,.xls,.xlsb,.ods,.csv" hidden></div><p id="import-status" class="import-status" role="status">Download the template, enter player names, then import it here.</p><div id="players"></div></div>
     <div class="panel" id="families-panel"><div class="section-head"><h2>Family groups</h2><button class="primary" id="add-family">Add family group</button></div><div id="families"></div></div>
+  </section>
+  <section id="admin" hidden>
+    <div class="christmas-decorations" aria-hidden="true">
+      <img class="christmas-decoration christmas-santa" src="christmas-santa-premium.png" alt="">
+      <img class="christmas-decoration christmas-tree" src="christmas-tree-premium.png" alt="">
+    </div>
+    <div class="intro"><div class="intro-copy"><h1>Admin</h1><p>Manage the application license and availability date.</p></div></div>
+    <div class="panel admin-panel">
+      <h2>Application license</h2>
+      <p id="license-status" class="license-status" role="status"></p>
+      <form id="license-form">
+        <label>License key <input id="license-key" type="password" required autocomplete="off"></label>
+        <label>Available until <input id="license-expiry" type="date" required></label>
+        <button class="primary" type="submit">Activate license</button>
+      </form>
+    </div>
   </section>
   <p id="storage-status" role="status"></p>
 </main>
 <dialog id="editor">
+  <button type="submit" form="player-form" id="confirm-player" class="dialog-confirm" aria-label="Save player">&#10003;</button>
+  <button type="button" id="close-editor" class="dialog-close" aria-label="Close player editor">&times;</button>
   <form id="player-form">
     <h2 id="editor-title"></h2>
     <label>Player name <input id="player-name" required maxlength="60" autocomplete="off"></label>

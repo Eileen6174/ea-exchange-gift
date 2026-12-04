@@ -2,14 +2,18 @@
 
 const byId = id => document.getElementById(id);
 const storageKey = 'gift-circle-v1';
+const licenseStorageKey = 'ea-exchange-gift-license-v1';
+const requiredLicenseKey = 'Eileen6174';
 let events = [];
 let activeEvent;
 let players = [];
 let round = null;
 let families = [];
 let saved;
+let licenseState = null;
 try {
   saved = JSON.parse(localStorage.getItem(storageKey));
+  licenseState = JSON.parse(localStorage.getItem(licenseStorageKey));
 } catch {
   byId('storage-status').textContent = 'Saved data could not be loaded.';
 }
@@ -17,11 +21,35 @@ try {
 let spinning = false;
 let editing = null;
 let editingFamily = null;
+let editingEvent = null;
 let photo = '';
 let photoRequest = 0;
 let gameMessage = '';
 let firstPlayerId = '';
 let fullScreen = false;
+
+function fitEventName(element, minimumSize = 10) {
+  element.style.removeProperty('font-size');
+  if (!element.clientWidth) return;
+  const maximumSize = Number.parseFloat(getComputedStyle(element).fontSize);
+  let low = minimumSize;
+  let high = maximumSize;
+  while (high - low > 0.25) {
+    const size = (low + high) / 2;
+    element.style.fontSize = `${size}px`;
+    if (element.scrollWidth <= element.clientWidth) low = size;
+    else high = size;
+  }
+  element.style.fontSize = `${low}px`;
+  if (element.scrollWidth > element.clientWidth) {
+    element.style.fontSize = `${low * element.clientWidth / element.scrollWidth}px`;
+  }
+}
+
+function fitEventNames() {
+  fitEventName(byId('event-heading'), 10);
+  fitEventName(byId('fullscreen-event-name'), 10);
+}
 
 function openEvent(event) {
   activeEvent = event;
@@ -40,6 +68,7 @@ function openEvent(event) {
   byId('event-heading').textContent = event.name;
   byId('fullscreen-event-name').textContent = event.name;
   applyTheme(event.theme);
+  requestAnimationFrame(fitEventNames);
 }
 
 function applyTheme(theme) {
@@ -62,6 +91,45 @@ function persist() {
   } catch {
     byId('storage-status').textContent = 'Browser storage is unavailable or full. Changes will last until you close or reload this page.';
   }
+}
+
+function localDateValue(date = new Date()) {
+  const pad = value => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function licenseExpiryTime(value = licenseState?.expires) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? '');
+  if (!match) return 0;
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 23, 59, 59, 999).getTime();
+}
+
+function licenseValid() {
+  return Boolean(licenseState?.expires && Date.now() <= licenseExpiryTime());
+}
+
+function renderLicense() {
+  const valid = licenseValid();
+  const status = byId('license-status');
+  status.classList.toggle('valid', valid);
+  status.classList.toggle('expired', !valid);
+  if (valid) {
+    const expiry = new Date(`${licenseState.expires}T12:00:00`);
+    status.textContent = `Active through ${expiry.toLocaleDateString(undefined, { dateStyle: 'long' })}.`;
+  } else {
+    status.textContent = licenseState?.expires ? 'The license has expired. Enter the license key again and choose a new date.' :
+      'No active license. Enter the license key and an availability date to enable gameplay.';
+  }
+  byId('fullscreen-tab').disabled = !valid;
+  byId('license-expiry').min = localDateValue();
+}
+
+function requireValidLicense() {
+  if (licenseValid()) return true;
+  if (fullScreen) showFullScreen(false);
+  showAdmin();
+  renderLicense();
+  return false;
 }
 
 function shuffled(items) {
@@ -137,6 +205,7 @@ function portrait(element, player, fallback = '?') {
 }
 
 function renderGame() {
+  const licensed = licenseValid();
   const total = players.length;
   const count = round?.revealed ?? 0;
   const completed = Boolean(round && round.turn === total);
@@ -153,6 +222,7 @@ function renderGame() {
     if (!players.some(player => player.id === firstPlayerId)) firstPlayerId = '';
     select.value = firstPlayerId;
   }
+  select.disabled = !licensed;
   byId('count').textContent = `${count} of ${total} revealed`;
   byId('progress').max = total || 1;
   byId('progress').value = count;
@@ -166,11 +236,12 @@ function renderGame() {
     round ? `It’s ${giver.name}’s turn.` :
     total < 2 ? 'Add at least two players in Settings to begin.' : 'Choose who will give the first gift.');
   const action = byId('action');
-  action.disabled = spinning || (canSelectFirst && !firstPlayerId);
-  action.textContent = completed ? 'Start a new draw' : hasReveal ? (count === total ? 'Finish draw' : `Continue with ${recipient.name}`) :
+  action.disabled = !licensed || spinning || (canSelectFirst && !firstPlayerId);
+  action.textContent = !licensed ? 'License renewal required' : completed ? 'Start a new draw' : hasReveal ? (count === total ? 'Finish draw' : `Continue with ${recipient.name}`) :
     round ? 'Spin to reveal' : total < 2 ? 'Go to Settings' : 'Start draw';
+  if (!licensed) byId('game-status').textContent = 'Gameplay is unavailable because the license is missing or expired. Renew it in Admin.';
   byId('reset-game').hidden = !round;
-  byId('reset-game').disabled = spinning;
+  byId('reset-game').disabled = !licensed || spinning;
   renderFullScreenControls();
 
   byId('results').hidden = !completed;
@@ -185,12 +256,13 @@ function renderGame() {
 }
 
 function renderFullScreenControls() {
+  const licensed = licenseValid();
   const stage = byId('stage');
   const hint = byId('fullscreen-hint');
   const start = byId('fullscreen-start');
-  const active = fullScreen && round && round.turn < players.length;
+  const active = licensed && fullScreen && round && round.turn < players.length;
   start.hidden = !fullScreen || Boolean(active);
-  start.disabled = players.length < 2 || !firstPlayerId;
+  start.disabled = !licensed || players.length < 2 || !firstPlayerId;
   start.textContent = round && !active ? 'Start a new draw' : 'Start draw';
   hint.hidden = !fullScreen;
   if (active) {
@@ -204,7 +276,7 @@ function renderFullScreenControls() {
     stage.removeAttribute('aria-label');
     stage.removeAttribute('aria-disabled');
     stage.removeAttribute('tabindex');
-    hint.textContent = !fullScreen || !start.disabled ? '' :
+    hint.textContent = !licensed ? 'Exit full screen and renew the license in Admin.' : !fullScreen || !start.disabled ? '' :
       players.length < 2 ? 'Exit full screen to add at least two players in Settings.' :
       'Exit full screen to choose the first gift giver.';
   }
@@ -214,18 +286,38 @@ function showFullScreen(active) {
   fullScreen = active;
   document.body.classList.toggle('game-fullscreen', active);
   byId('exit-fullscreen').hidden = !active;
+  if (!active) {
+    try {
+      screen.orientation?.unlock?.();
+    } catch {
+      // Orientation control is optional and browser-dependent.
+    }
+  }
   renderFullScreenControls();
+  requestAnimationFrame(fitEventNames);
   byId(active ? 'exit-fullscreen' : 'fullscreen-tab').focus();
 }
 
-function showSettings(open) {
+function showView(view) {
   if (spinning) return;
-  byId('settings').hidden = !open;
-  byId('game').hidden = open;
-  byId('game-tab').setAttribute('aria-pressed', !open);
-  byId('settings-tab').setAttribute('aria-pressed', open);
-  if (open) renderSettings();
+  byId('game').hidden = view !== 'game';
+  byId('settings').hidden = view !== 'settings';
+  byId('admin').hidden = view !== 'admin';
+  byId('game-tab').setAttribute('aria-pressed', view === 'game');
+  byId('settings-tab').setAttribute('aria-pressed', view === 'settings');
+  byId('admin-tab').setAttribute('aria-pressed', view === 'admin');
+  if (view === 'settings') renderSettings();
+  else if (view === 'admin') renderLicense();
   else renderGame();
+  requestAnimationFrame(fitEventNames);
+}
+
+function showSettings(open) {
+  showView(open ? 'settings' : 'game');
+}
+
+function showAdmin() {
+  showView('admin');
 }
 
 function spin() {
@@ -272,6 +364,7 @@ function spin() {
 
 byId('action').onclick = () => {
   if (spinning) return;
+  if (!requireValidLicense()) return;
   gameMessage = '';
   if (!round || round.turn === players.length) {
     if (players.length < 2) {
@@ -364,6 +457,7 @@ function renderSettings() {
   const select = byId('event-select');
   select.replaceChildren(...events.map(event => new Option(event.name, event.id)));
   select.value = activeEvent.id;
+  byId('delete-event').disabled = events.length < 2;
   renderPlayers();
   const rows = Array.from(familyGroups(), ([key, name]) => {
     const row = document.createElement('div');
@@ -380,7 +474,24 @@ function renderSettings() {
     edit.textContent = 'Edit group';
     edit.setAttribute('aria-label', `Edit family group ${name}`);
     edit.onclick = () => openFamilyEditor(key, name);
-    row.append(info, edit);
+    const remove = document.createElement('button');
+    remove.textContent = 'Delete';
+    remove.setAttribute('aria-label', `Delete family group ${name}`);
+    remove.onclick = () => {
+      const memberCount = players.filter(player => familyKey(player.family) === key).length;
+      const effects = [
+        memberCount ? ` ${memberCount} member${memberCount === 1 ? '' : 's'} will become ungrouped.` : '',
+        round ? ' The current draw will also be cleared.' : ''
+      ].join('');
+      if (!confirm(`Delete family group ${name}?${effects}`)) return;
+      families = families.filter(family => familyKey(family) !== key);
+      for (const player of players) {
+        if (familyKey(player.family) === key) player.family = '';
+        player.excludedFamilies = (player.excludedFamilies ?? []).filter(group => group !== key);
+      }
+      saveRoster();
+    };
+    row.append(info, edit, remove);
     return row;
   });
   if (!rows.length) {
@@ -461,6 +572,11 @@ function renderRecipientChoices(player = null) {
   select.disabled = byId('recipient-mode').value !== 'manual';
 }
 
+function setPlayerSaveDisabled(disabled) {
+  byId('save').disabled = disabled;
+  byId('confirm-player').disabled = disabled;
+}
+
 function openEditor(player = null) {
   photoRequest++;
   editing = player;
@@ -476,7 +592,7 @@ function openEditor(player = null) {
   byId('recipient-mode').value = player?.manualRecipientId ? 'manual' : 'auto';
   renderRecipientChoices(player);
   byId('editor-status').textContent = round ? 'Saving player changes will clear the current draw.' : '';
-  byId('save').disabled = false;
+  setPlayerSaveDisabled(false);
   const choices = players.filter(other => other.id !== player?.id)
     .map(other => exclusionChoice(other.id, other.name, player?.excludes.includes(other.id) ?? false));
   byId('exclusions').replaceChildren(...(choices.length ? choices : ['Add more players to set exclusions.']));
@@ -535,7 +651,7 @@ byId('player-photo').onchange = async event => {
   const request = ++photoRequest;
   const input = event.target;
   const file = input.files[0];
-  byId('save').disabled = Boolean(file);
+  setPlayerSaveDisabled(Boolean(file));
   if (!file) return;
   try {
     const image = new Image();
@@ -561,7 +677,7 @@ byId('player-photo').onchange = async event => {
       byId('editor-status').textContent = 'This image could not be opened. Choose another photo.';
     }
   } finally {
-    if (request === photoRequest) byId('save').disabled = false;
+    if (request === photoRequest) setPlayerSaveDisabled(false);
   }
 };
 
@@ -569,7 +685,7 @@ byId('remove-photo').onclick = () => {
   photoRequest++;
   photo = '';
   byId('player-photo').value = '';
-  byId('save').disabled = false;
+  setPlayerSaveDisabled(false);
   updatePhoto();
 };
 byId('player-name').oninput = event => {
@@ -611,10 +727,102 @@ byId('player-form').onsubmit = event => {
   saveRoster();
 };
 byId('cancel').onclick = () => byId('editor').close();
+byId('close-editor').onclick = () => byId('editor').close();
 byId('add').onclick = () => openEditor();
+byId('download-player-template').onclick = () => {
+  const status = byId('import-status');
+  try {
+    if (typeof XLSX === 'undefined') throw new Error('The Excel writer could not be loaded.');
+    const workbook = XLSX.utils.book_new();
+    const playersSheet = XLSX.utils.aoa_to_sheet([['Name', 'Family Group']]);
+    playersSheet['!cols'] = [{ wch: 30 }, { wch: 24 }];
+    const instructionsSheet = XLSX.utils.aoa_to_sheet([
+      ['EA Exchange Gift player import'],
+      ['Column', 'Required', 'Description'],
+      ['Name', 'Yes', 'A unique player name.'],
+      ['Family Group', 'No', 'Players in the same family group will not draw one another.'],
+      [],
+      ['Enter players on the Players worksheet. Keep the first-row column headings unchanged.']
+    ]);
+    instructionsSheet['!cols'] = [{ wch: 24 }, { wch: 12 }, { wch: 72 }];
+    XLSX.utils.book_append_sheet(workbook, playersSheet, 'Players');
+    XLSX.utils.book_append_sheet(workbook, instructionsSheet, 'Instructions');
+    XLSX.writeFile(workbook, 'ea-exchange-gift-player-import-template.xlsx');
+    status.textContent = 'Excel template downloaded. Enter players on the Players worksheet, then import the completed file.';
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : 'The Excel template could not be downloaded.';
+  }
+};
+byId('import-players').onclick = () => byId('player-import-file').click();
+byId('player-import-file').onchange = async event => {
+  const input = event.target;
+  const file = input.files[0];
+  const status = byId('import-status');
+  if (!file) return;
+  status.textContent = 'Reading spreadsheet...';
+  byId('import-players').disabled = true;
+  try {
+    if (typeof XLSX === 'undefined') throw new Error('The Excel reader could not be loaded.');
+    const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    const sheetName = workbook.SheetNames[0];
+    if (!sheetName) throw new Error('The workbook does not contain a worksheet.');
+    const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {
+      header: 1, defval: '', raw: false, blankrows: false
+    });
+    if (!rows.length) throw new Error('The first worksheet is empty.');
+
+    const normalizeHeader = value => String(value).replace(/^\uFEFF/, '').trim().toLowerCase().replace(/[\s_-]+/g, ' ');
+    const headers = rows[0].map(normalizeHeader);
+    const nameColumn = headers.findIndex(value => value === 'name' || value === 'player' || value === 'player name');
+    const familyColumn = headers.findIndex(value => value === 'family' || value === 'family group' || value === 'group');
+    if (nameColumn < 0) throw new Error('Add a Name column to the first row of the worksheet.');
+
+    const knownNames = new Set(players.map(player => player.name.trim().toLowerCase()));
+    const imported = [];
+    let duplicates = 0;
+    for (const row of rows.slice(1)) {
+      const name = String(row[nameColumn] ?? '').trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (knownNames.has(key)) {
+        duplicates++;
+        continue;
+      }
+      knownNames.add(key);
+      imported.push({
+        id: newId(),
+        name,
+        photo: '',
+        family: familyColumn < 0 ? '' : String(row[familyColumn] ?? '').trim(),
+        excludes: [],
+        excludedFamilies: [],
+        manualRecipientId: ''
+      });
+    }
+    if (!imported.length) {
+      status.textContent = duplicates ? 'No players imported; all named rows were duplicates.' : 'No player names were found below the header row.';
+      return;
+    }
+    if (round && !confirm(`Import ${imported.length} player${imported.length === 1 ? '' : 's'}? This will clear the current draw.`)) {
+      status.textContent = 'Import cancelled.';
+      return;
+    }
+    players.push(...imported);
+    saveRoster();
+    status.textContent = `${imported.length} player${imported.length === 1 ? '' : 's'} imported from ${file.name}.` +
+      (duplicates ? ` ${duplicates} duplicate${duplicates === 1 ? '' : 's'} skipped.` : '');
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : 'The spreadsheet could not be imported.';
+  } finally {
+    input.value = '';
+    byId('import-players').disabled = false;
+  }
+};
 byId('game-tab').onclick = () => showSettings(false);
 byId('settings-tab').onclick = () => showSettings(true);
+byId('admin-tab').onclick = () => showAdmin();
 byId('reset-game').onclick = () => {
+  if (!requireValidLicense()) return;
   if (spinning || !round) return;
   if (round.revealed && !confirm(`Reset the draw for ${activeEvent.name}?`)) return;
   round = null;
@@ -629,35 +837,101 @@ byId('theme-select').onchange = event => {
   applyTheme(event.target.value);
   persist();
 };
-byId('add-event').onclick = () => {
+byId('license-form').onsubmit = event => {
+  event.preventDefault();
+  const keyInput = byId('license-key');
+  const expiryInput = byId('license-expiry');
+  keyInput.setCustomValidity('');
+  expiryInput.setCustomValidity('');
+  if (keyInput.value !== requiredLicenseKey) {
+    keyInput.setCustomValidity('Enter the correct license key.');
+    keyInput.reportValidity();
+    return;
+  }
+  if (!expiryInput.value || licenseExpiryTime(expiryInput.value) < Date.now()) {
+    expiryInput.setCustomValidity('Choose today or a future date.');
+    expiryInput.reportValidity();
+    return;
+  }
+  licenseState = { expires: expiryInput.value, activatedAt: new Date().toISOString() };
+  try {
+    localStorage.setItem(licenseStorageKey, JSON.stringify(licenseState));
+  } catch {
+    byId('license-status').textContent = 'The license could not be saved in this browser.';
+    return;
+  }
+  keyInput.value = '';
+  previousLicenseValidity = true;
+  renderLicense();
+  renderGame();
+};
+byId('license-key').oninput = event => event.target.setCustomValidity('');
+byId('license-expiry').oninput = event => event.target.setCustomValidity('');
+function openEventEditor(event = null) {
+  editingEvent = event;
   const input = byId('event-name');
-  input.value = '';
+  byId('event-editor-title').textContent = event ? 'Edit event name' : 'Add event';
+  input.value = event?.name ?? '';
   input.setCustomValidity('');
   byId('event-editor').showModal();
+  input.focus();
+}
+byId('add-event').onclick = () => openEventEditor();
+byId('edit-event').onclick = () => openEventEditor(activeEvent);
+byId('delete-event').onclick = () => {
+  if (events.length < 2) {
+    alert('At least one event must remain. Add another event before deleting this one.');
+    return;
+  }
+  const playerCount = activeEvent.players?.length ?? 0;
+  const details = playerCount ? ` It contains ${playerCount} player${playerCount === 1 ? '' : 's'}.` : '';
+  if (!confirm(`Delete event ${activeEvent.name}?${details} This cannot be undone.`)) return;
+  const index = events.indexOf(activeEvent);
+  events.splice(index, 1);
+  openEvent(events[Math.min(index, events.length - 1)]);
+  persist();
+  renderSettings();
+  renderGame();
 };
 byId('event-name').oninput = event => event.target.setCustomValidity('');
-byId('cancel-event').onclick = () => byId('event-editor').close();
+byId('cancel-event').onclick = () => {
+  editingEvent = null;
+  byId('event-editor').close();
+};
 byId('event-form').onsubmit = event => {
   event.preventDefault();
   const input = byId('event-name');
   const name = input.value.trim();
-  if (!name || events.some(item => item.name.toLowerCase() === name.toLowerCase())) {
+  if (!name || events.some(item => item !== editingEvent && item.name.toLowerCase() === name.toLowerCase())) {
     input.setCustomValidity(name ? 'Use a distinct name for each event.' : 'Enter an event name.');
     input.reportValidity();
+    return;
+  }
+  if (editingEvent) {
+    editingEvent.name = name;
+    byId('event-editor').close();
+    editingEvent = null;
+    openEvent(activeEvent);
+    persist();
+    renderSettings();
+    renderGame();
     return;
   }
   const added = { id: newId(), name, players: [], families: [], round: null };
   events.push(added);
   byId('event-editor').close();
+  editingEvent = null;
   switchEvent(added);
 };
 byId('fullscreen-tab').onclick = async () => {
+  if (!requireValidLicense()) return;
   showSettings(false);
   showFullScreen(true);
   try {
     await document.documentElement.requestFullscreen?.();
+    await screen.orientation?.lock?.('landscape');
   } catch {
-    // The game-only layout also works without native browser full screen.
+    // The landscape game layout also works without native orientation control.
   }
 };
 byId('exit-fullscreen').onclick = () => {
@@ -698,4 +972,24 @@ events = saved?.events?.length ? saved.events : [{
 }];
 openEvent(events.find(event => event.id === saved?.activeEventId) ?? events[0]);
 if (saved) persist();
+renderLicense();
 renderGame();
+if (!licenseValid()) showAdmin();
+
+let previousLicenseValidity = licenseValid();
+function refreshLicenseValidity() {
+  const current = licenseValid();
+  if (current === previousLicenseValidity) return;
+  previousLicenseValidity = current;
+  renderLicense();
+  renderGame();
+  if (!current) {
+    if (fullScreen) showFullScreen(false);
+    showAdmin();
+  }
+}
+setInterval(refreshLicenseValidity, 30000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshLicenseValidity();
+});
+window.addEventListener('resize', () => requestAnimationFrame(fitEventNames));

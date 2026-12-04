@@ -87,19 +87,39 @@ select{width:100%;font:inherit;color:#fff8e8;background:#154936;border:1px solid
 .primary{background:var(--accent);color:#38210e;border-color:transparent;padding:10px 19px}
 .primary:hover:not(:disabled){background:#ffdfa3}
 .panel{margin-top:18px}
-.event-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center}
+.event-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:8px 12px;align-items:center}
 .event-panel label{grid-column:1/-1;font-weight:700}
+.event-actions{display:flex;gap:8px;flex-wrap:wrap}
 #theme-select{grid-column:1/-1}
-.section-head,.player,.dialog-actions,.photo-tools{display:flex;align-items:center;gap:10px}
-.section-head{justify-content:space-between}
+.section-head,.section-actions,.player,.dialog-actions,.photo-tools{display:flex;align-items:center;gap:10px}
+.section-head{justify-content:space-between;flex-wrap:wrap}
+.section-actions{flex-wrap:wrap;justify-content:flex-end}
+.import-status{min-height:1.4em;margin-top:8px;color:var(--muted);font-size:.9rem}
 .player{border-top:1px solid var(--line);padding:12px 0;flex-wrap:wrap}
 .player:first-child{margin-top:14px}
 .player-info{flex:1;min-width:100px;overflow-wrap:anywhere}
 .player-info p,fieldset p,#storage-status,#editor-status{color:var(--muted);font-size:.9rem}
 .small{width:44px;font-size:1rem}
 ol{margin-bottom:0;padding-left:24px;overflow-wrap:anywhere}li+li{margin-top:6px}
-dialog{width:min(480px,calc(100% - 24px));max-height:calc(100% - 24px);border:1px solid var(--line);border-radius:20px;padding:22px;background:#123e31;color:inherit}
+dialog{position:relative;width:min(480px,calc(100% - 24px));max-height:calc(100% - 24px);border:1px solid var(--line);border-radius:20px;padding:22px;background:#123e31;color:inherit}
 dialog::backdrop{background:#041d16d9}
+.dialog-close,.dialog-confirm{
+  position:absolute;
+  top:10px;
+  z-index:1;
+  display:grid;
+  place-items:center;
+  width:30px;
+  height:30px;
+  padding:0;
+  border-radius:50%;
+  font-size:1.35rem;
+  line-height:1;
+}
+.dialog-close{right:10px}
+.dialog-confirm{right:48px;background:var(--accent);color:#38210e;border-color:transparent}
+.dialog-confirm:hover:not(:disabled){background:#ffdfa3}
+#player-form>h2{padding-right:72px}
 form{display:grid;gap:13px}
 form label{display:block}
 input:not([type=checkbox]){display:block;width:100%;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#0a2f24;color:inherit}
@@ -108,7 +128,7 @@ fieldset{min-width:0;max-height:230px;overflow:auto;border:1px solid var(--line)
 fieldset label{padding:4px 0;overflow-wrap:anywhere}
 .dialog-actions{justify-content:flex-end}
 .game-fullscreen .top,.game-fullscreen .intro,.game-fullscreen #action,.game-fullscreen #reset-game,.game-fullscreen #first-player-field,.game-fullscreen #results,.game-fullscreen #storage-status{display:none}
-.game-fullscreen{background:#082f22 url(christmas-corners-v2.png) center/100% 100% no-repeat}
+.game-fullscreen{background:#082f22}
 .game-fullscreen main{display:grid;align-items:center;width:min(1200px,calc(100% - 32px));min-height:100dvh;padding:65px 0 22px}
 .game-fullscreen .portrait{width:clamp(75px,min(27vw,29vh),260px)}
 .game-fullscreen .person{padding-block:clamp(12px,4vh,40px);font-size:clamp(1rem,3vw,2rem)}
@@ -123,6 +143,78 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   .intro p{margin-top:8px}
 }
 @media(max-width:400px){.top{padding-inline:12px}.brand{font-size:1rem}nav button{padding-inline:8px}.section-head h2{font-size:1.15rem}}
+
+.orientation-notice{display:none}
+@media(orientation:portrait) and (max-width:700px){
+  body>.top,body>main,body>.snow{display:none}
+  .orientation-notice{
+    position:fixed;
+    inset:0;
+    z-index:100;
+    display:grid;
+    align-content:center;
+    justify-items:center;
+    gap:12px;
+    padding:28px;
+    text-align:center;
+    background:radial-gradient(ellipse at 50% 25%,#256749,transparent 65%),#0c3529;
+  }
+  .orientation-notice h1{width:100%;max-width:12ch;font-size:clamp(1.75rem,8vw,2.5rem);line-height:1.05;letter-spacing:-.03em;overflow-wrap:normal}
+  .orientation-notice p{max-width:32ch;color:var(--muted)}
+  .orientation-device{
+    width:48px;
+    height:76px;
+    border:3px solid var(--accent);
+    border-radius:9px;
+    transform:rotate(90deg);
+    box-shadow:0 0 22px #ffd47455;
+  }
+}
+
+/* Compact phone layout for the supported landscape orientation. */
+@media(orientation:landscape) and (max-height:600px) and (max-width:1000px){
+  body{min-height:100dvh;overflow:auto}
+  .top{min-height:44px;padding:5px 10px;gap:6px;flex-wrap:nowrap}
+  .brand{font-size:.88rem}
+  nav{gap:3px;flex-wrap:nowrap}
+  nav button{padding:5px 8px;font-size:.72rem;border-radius:7px;white-space:nowrap}
+  main{width:calc(100% - 16px);padding:4px 0 8px}
+  #game{display:grid;grid-template-rows:auto minmax(0,1fr);gap:4px}
+  #game .intro,#settings .intro,#admin .intro{height:auto;min-height:42px;margin:0;padding:3px 0}
+  #game .intro-copy,#settings .intro-copy,#admin .intro-copy{width:92%;padding:0}
+  #game h1,#settings h1,#admin h1{font-size:clamp(1.15rem,4vw,1.65rem)}
+  #settings .intro p,#admin .intro p{display:none}
+  #game .board{padding:10px 12px 8px;border-radius:15px}
+  #game .progress{margin-bottom:0;font-size:.72rem}
+  #game progress{height:5px;margin:3px 0 6px}
+  body:not(.game-fullscreen) #game .stage{
+    grid-template-columns:clamp(116px,20vw,150px) auto clamp(116px,20vw,150px);
+    gap:clamp(5px,2vw,14px);
+  }
+  body:not(.game-fullscreen) #game .person{
+    height:clamp(176px,49dvh,230px);
+    gap:4px;
+    padding:7px 6px;
+    border-radius:12px;
+  }
+  #game .person h2{font-size:.68rem}
+  #game .person strong{font-size:.76rem;padding:2px 4px}
+  body:not(.game-fullscreen) #game .person .portrait{border-radius:10px;border-width:2px}
+  #game .gift{font-size:1.15rem}
+  #game .status{min-height:1.1em;margin:4px 0;font-size:.72rem}
+  #game #first-player-field{margin-bottom:4px;font-size:.7rem}
+  #game #first-player-field select{padding-block:5px}
+  #game #action,#game #reset-game{padding:5px 10px;font-size:.72rem}
+  #settings,#admin{padding-bottom:8px}
+  #settings .panel,.admin-panel{padding:12px;border-radius:15px;margin-top:7px}
+  #settings .section-head h2,.admin-panel h2{font-size:1rem}
+  #settings button,#admin button{padding:6px 9px;font-size:.72rem}
+  #settings .player{padding:7px 0;font-size:.8rem}
+  #settings .player-info p,.import-status{font-size:.72rem}
+  .admin-panel{width:min(500px,calc(100% - 20px));margin-top:7px}
+  .admin-panel form{grid-template-columns:1fr 1fr;align-items:end;gap:8px;margin-top:8px}
+  .admin-panel form button{grid-column:1/-1}
+}
 
 :root[data-theme="event"]{
   color:#f7f4ff;
@@ -178,16 +270,17 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   #game .status{margin:9px 0;min-height:1.35em}
   #game #first-player-field{margin-bottom:8px}
   #game #results{display:none}
-  #settings{height:100%;display:grid;grid-template-columns:minmax(250px,.72fr) minmax(0,1.3fr);grid-template-rows:auto 1fr;gap:12px 16px}
+  #settings{height:100%;display:grid;grid-template-columns:minmax(250px,.72fr) minmax(0,1.3fr);grid-template-rows:auto auto minmax(0,1fr);gap:12px 16px}
   #settings[hidden]{display:none}
   #settings .intro{grid-column:1/-1;min-height:0;height:112px;margin:0;background-size:100% 100%}
   #settings .intro-copy{width:42%;padding:8px}
   #settings h1{font-size:clamp(1.9rem,3.5vw,3rem)}
   #settings .intro p{margin-top:5px}
   #settings .event-panel{grid-column:1;grid-row:2;margin:0;align-content:start}
-  #settings #players-panel{grid-column:2;grid-row:2;margin:0;min-height:0;overflow:hidden}
-  #settings #families-panel{display:none}
+  #settings #players-panel{grid-column:2;grid-row:2/4;margin:0;min-height:0;overflow:hidden}
+  #settings #families-panel{grid-column:1;grid-row:3;margin:0;min-height:0;overflow:hidden}
   #settings #players{max-height:calc(100dvh - 245px);overflow:auto}
+  #settings #families{max-height:100%;overflow:auto}
   #settings .player{padding:8px 0}
   #settings .player:first-child{margin-top:7px}
   :root[data-theme="event"] #settings .intro,
@@ -196,31 +289,65 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   :root[data-theme="event"] #game .intro-copy{width:100%;padding:0}
 }
 
-/* Christmas artwork belongs behind the game surface, not in a title banner. */
+/* Premium Christmas artwork sits in the open side rails, independently of the game. */
 #game{position:relative;isolation:isolate}
 #game::before{
-  content:"";
-  position:absolute;
-  inset:0;
-  z-index:-1;
-  pointer-events:none;
-  background:#0c3529 url(christmas-corners-v2.png) center/cover no-repeat;
-  border-radius:24px;
-  opacity:.9;
+  content:none;
 }
 #game .intro{
-  min-height:108px;
-  margin-bottom:14px;
+  min-height:82px;
+  margin-bottom:10px;
   border:0;
   background:transparent;
   box-shadow:none;
 }
 #game .intro-copy{width:min(620px,70%);padding:8px}
-#event-heading{
-  white-space:nowrap;
-  overflow:hidden;
-  text-overflow:ellipsis;
+#settings{position:relative;isolation:isolate}
+#admin{position:relative;isolation:isolate}
+#settings .intro,#admin .intro{
+  min-height:82px;
+  margin-bottom:10px;
+  border:0;
+  background:transparent;
+  box-shadow:none;
 }
+#settings .intro-copy,#admin .intro-copy{width:min(720px,80%);padding:8px}
+#settings .intro p,#admin .intro p{margin-top:6px}
+.admin-panel{width:min(560px,100%);margin:12px auto 0}
+.admin-panel h2{margin-bottom:8px}
+.admin-panel form{margin-top:18px}
+.license-status{min-height:1.5em;color:var(--muted)}
+.license-status.valid{color:#a9efbc}
+.license-status.expired{color:#ffd0d0}
+#event-heading{
+  max-width:100%;
+  font-size:clamp(1.8rem,4vw,3.4rem);
+  line-height:1.05;
+  white-space:nowrap;
+}
+.christmas-decorations{
+  position:fixed;
+  inset:68px 0 0;
+  z-index:-1;
+  pointer-events:none;
+  overflow:hidden;
+}
+.christmas-decoration{
+  position:absolute;
+  top:clamp(18px,3vh,38px);
+  width:min(20vw,calc((100vw - 970px)/2 - 14px));
+  height:calc(100dvh - 100px);
+  object-fit:contain;
+  filter:drop-shadow(0 16px 24px #020e0a99) drop-shadow(0 0 18px #f1bd5352);
+  animation:decoration-glow 5s ease-in-out infinite alternate;
+}
+.christmas-santa{left:8px;object-position:left center}
+.christmas-tree{right:8px;object-position:right center;animation-delay:-2.5s}
+@keyframes decoration-glow{
+  from{filter:drop-shadow(0 16px 24px #020e0a99) drop-shadow(0 0 12px #f1bd5338)}
+  to{filter:drop-shadow(0 16px 24px #020e0ab3) drop-shadow(0 0 24px #ffd97866)}
+}
+@media(prefers-reduced-motion:reduce){.christmas-decoration{animation:none}}
 #action,#fullscreen-start,#reset-game{
   align-self:center;
   width:max-content;
@@ -230,10 +357,58 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
 #fullscreen-start{padding:7px 14px;font-size:.9rem}
 #fullscreen-start[hidden]{display:none}
 :root[data-theme="event"] #game::before{display:none}
+:root[data-theme="event"] .christmas-decorations{display:none}
 :root[data-theme="event"] #game .intro{min-height:0;margin-bottom:26px}
+@media(max-width:1179px){.christmas-decorations{display:none}}
+@media(min-width:801px){#game .intro{min-height:82px;height:auto;padding-block:8px}}
+@media(min-width:801px){#settings .intro{height:82px}}
+@media(min-width:801px){#admin .intro{height:82px}}
 @media(max-width:640px){
   #game .intro{padding:12px 0;min-height:94px}
   #game .intro-copy{width:86%;padding:0}
+  #settings .intro{padding:12px 0;min-height:110px}
+  #settings .intro-copy{width:90%;padding:0}
+  #admin .intro{padding:12px 0;min-height:110px}
+  #admin .intro-copy{width:90%;padding:0}
+}
+
+/* Normal draw mode uses the same portrait card structure as full screen. */
+body:not(.game-fullscreen) #game .stage{
+  grid-template-columns:clamp(180px,18vw,260px) auto clamp(180px,18vw,260px);
+  justify-content:center;
+  align-items:center;
+  gap:clamp(12px,2.5vw,36px);
+}
+body:not(.game-fullscreen) #game .person{
+  width:100%;
+  height:clamp(300px,48dvh,440px);
+  min-height:0;
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto;
+  justify-items:center;
+  align-items:center;
+  align-content:stretch;
+  gap:clamp(8px,1.5vh,16px);
+  padding:clamp(14px,2.5vh,24px) 12px;
+}
+body:not(.game-fullscreen) #game .person .portrait{
+  width:auto;
+  height:100%;
+  min-height:0;
+  max-width:100%;
+  aspect-ratio:3 / 4;
+  border-radius:16px;
+}
+body:not(.game-fullscreen) #game .person strong{
+  align-self:stretch;
+  text-align:center;
+}
+@media(max-width:640px){
+  body:not(.game-fullscreen) #game .stage{
+    grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+    gap:6px;
+  }
+  body:not(.game-fullscreen) #game .person{height:clamp(260px,48dvh,360px)}
 }
 
 /* Full-screen draw mode gives the two player photos the whole stage. */
@@ -243,6 +418,16 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   min-height:100dvh;
   padding:28px clamp(18px,5vw,80px);
 }
+.game-fullscreen .christmas-decorations{
+  display:block;
+  inset:0;
+  z-index:0;
+}
+.game-fullscreen .christmas-decoration{
+  top:clamp(58px,7vh,90px);
+  width:clamp(110px,15vw,300px);
+  height:calc(100dvh - clamp(76px,10vh,120px));
+}
 .game-fullscreen #game{
   width:100%;
   height:100%;
@@ -251,7 +436,9 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
 }
 .game-fullscreen #game::before{border-radius:0}
 .game-fullscreen .board{
-  width:min(1500px,100%);
+  position:relative;
+  z-index:1;
+  width:min(1200px,68vw);
   height:100%;
   min-height:0;
   margin:auto;
@@ -296,9 +483,7 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
 .game-fullscreen #fullscreen-event-name{
   display:block;
   min-width:0;
-  overflow:hidden;
   white-space:nowrap;
-  text-overflow:ellipsis;
   text-align:center;
   font:700 clamp(1.25rem,3vw,2rem)/1.2 Georgia,serif;
   color:#fff0cf;
@@ -314,3 +499,27 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
 .game-fullscreen .gift{font-size:clamp(2rem,5vw,4rem)}
 .game-fullscreen .status{font-size:clamp(.95rem,1.6vw,1.2rem);margin:clamp(12px,2vh,24px) 0}
 .game-fullscreen #fullscreen-start{font-size:1rem;padding:8px 16px}
+:root[data-theme="event"] .game-fullscreen .christmas-decorations{display:none}
+@media(max-width:900px), (max-height:560px){
+  .game-fullscreen .christmas-decorations{display:none}
+  .game-fullscreen .board{width:100%}
+}
+
+/* Keep short landscape phones compact even when their width crosses desktop breakpoints. */
+@media(orientation:landscape) and (max-height:600px) and (max-width:1000px){
+  html,body{height:auto;min-height:100%;overflow:auto}
+  .top{height:44px;min-height:44px;padding:5px 10px}
+  body:not(.game-fullscreen) main{height:auto;min-height:calc(100dvh - 44px);padding:4px 0 8px;overflow:visible}
+  body:not(.game-fullscreen) #game{height:auto;min-height:calc(100dvh - 52px);grid-template-rows:auto auto}
+  #settings{height:auto;display:block}
+  #settings[hidden]{display:none}
+  #settings .intro,#admin .intro,body:not(.game-fullscreen) #game .intro{height:auto;min-height:42px;margin:0;padding:3px 0}
+  #settings .intro-copy,#admin .intro-copy,body:not(.game-fullscreen) #game .intro-copy{width:92%;padding:0}
+  body:not(.game-fullscreen) #game .stage{
+    grid-template-columns:clamp(116px,20vw,150px) auto clamp(116px,20vw,150px);
+    gap:clamp(5px,2vw,14px);
+  }
+  body:not(.game-fullscreen) #game .person{height:clamp(176px,49dvh,230px);gap:4px;padding:7px 6px}
+  #settings .event-panel,#settings #players-panel,#settings #families-panel{margin-top:7px;overflow:visible}
+  #settings #players,#settings #families{max-height:none;overflow:visible}
+}
