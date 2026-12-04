@@ -34,8 +34,9 @@ let gameMessage = '';
 let firstPlayerId = '';
 let fullScreen = false;
 
-async function requestLandscapeMode() {
+async function requestLandscapeMode(showMessage = false) {
   let locked = false;
+  let failureMessage = '';
   try {
     const installed = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
     if (!installed && !document.fullscreenElement) {
@@ -47,9 +48,13 @@ async function requestLandscapeMode() {
     locked = true;
   } catch {
     // Safari and some embedded browsers do not expose fullscreen orientation locking.
+    failureMessage = 'This browser cannot rotate automatically. Turn off your phone orientation lock, then rotate the phone sideways.';
   }
   if (!locked && matchMedia('(orientation: portrait)').matches) {
-    byId('orientation-help').textContent = 'Automatic rotation is not supported by this browser. Turn your phone sideways to continue.';
+    const message = failureMessage || 'Turn off your phone orientation lock, then rotate the phone sideways to continue.';
+    byId('orientation-help').textContent = message;
+    byId('rotate-landscape').textContent = 'Rotate phone sideways';
+    if (showMessage) alert(message);
   }
 }
 
@@ -922,7 +927,10 @@ byId('player-import-file').onchange = async event => {
 byId('game-tab').onclick = () => showSettings(false);
 byId('settings-tab').onclick = () => showSettings(true);
 byId('admin-tab').onclick = () => showAdmin();
-byId('rotate-landscape').onclick = () => requestLandscapeMode();
+byId('rotate-landscape').onclick = () => requestLandscapeMode(true);
+if (!document.documentElement.requestFullscreen || !screen.orientation?.lock) {
+  byId('rotate-landscape').textContent = 'Rotate phone sideways';
+}
 byId('reset-game').onclick = () => {
   if (!requireValidLicense()) return;
   if (spinning || !round) return;
