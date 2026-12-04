@@ -310,11 +310,27 @@ function portrait(element, player, fallback = '?') {
   }
 }
 
+function recordDrawHistory() {
+  if (!round || round.historyRecorded || round.turn !== players.length) return;
+  const order = round.order ?? players.map((_, index) => index);
+  const pairings = order.map(index => ({
+    giverId: players[index]?.id ?? '',
+    giver: players[index]?.name ?? 'Unknown player',
+    recipientId: players[round.assignments[index]]?.id ?? '',
+    recipient: players[round.assignments[index]]?.name ?? 'Unknown player'
+  }));
+  activeEvent.history ??= [];
+  activeEvent.history.push({ id: newId(), completedAt: new Date().toISOString(), pairings });
+  round.historyRecorded = true;
+  persist();
+}
+
 function renderGame() {
   const licensed = licenseValid();
   const total = players.length;
   const count = round?.revealed ?? 0;
   const completed = Boolean(round && round.turn === total);
+  if (completed) recordDrawHistory();
   const turn = completed ? total - 1 : round?.turn;
   const giverIndex = round?.order?.[turn] ?? turn;
   const giver = round && players[giverIndex];
@@ -607,6 +623,32 @@ function renderSettings() {
     rows.push(empty);
   }
   byId('families').replaceChildren(...rows);
+
+  const history = [...(activeEvent.history ?? [])].reverse();
+  byId('clear-history').disabled = !history.length;
+  const historyRows = history.map(draw => {
+    const entry = document.createElement('article');
+    entry.className = 'history-entry';
+    const heading = document.createElement('h3');
+    const completed = new Date(draw.completedAt);
+    heading.textContent = Number.isNaN(completed.getTime()) ? 'Completed draw' :
+      completed.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    const list = document.createElement('ol');
+    list.append(...draw.pairings.map(pairing => {
+      const item = document.createElement('li');
+      item.textContent = `${pairing.giver} gives to ${pairing.recipient}`;
+      return item;
+    }));
+    entry.append(heading, list);
+    return entry;
+  });
+  if (!historyRows.length) {
+    const empty = document.createElement('p');
+    empty.className = 'status';
+    empty.textContent = 'Completed gift draws will appear here.';
+    historyRows.push(empty);
+  }
+  byId('draw-history').replaceChildren(...historyRows);
 }
 
 function switchEvent(event) {
@@ -927,6 +969,13 @@ byId('player-import-file').onchange = async event => {
 byId('game-tab').onclick = () => showSettings(false);
 byId('settings-tab').onclick = () => showSettings(true);
 byId('admin-tab').onclick = () => showAdmin();
+byId('clear-history').onclick = () => {
+  const history = activeEvent.history ?? [];
+  if (!history.length || !confirm(`Clear all gift history for ${activeEvent.name}?`)) return;
+  activeEvent.history = [];
+  persist();
+  renderSettings();
+};
 byId('rotate-landscape').onclick = () => requestLandscapeMode(true);
 if (!document.documentElement.requestFullscreen || !screen.orientation?.lock) {
   byId('rotate-landscape').textContent = 'Rotate phone sideways';
