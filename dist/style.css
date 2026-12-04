@@ -347,10 +347,10 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   body{min-height:0}
   .top{height:68px;padding-block:10px;position:relative;z-index:3}
   main{height:calc(100dvh - 68px);min-height:0;padding:12px 0 18px;overflow:hidden}
-  #game{height:100%;display:grid;grid-template-rows:auto 1fr;gap:12px}
-  #game .intro{min-height:0;height:132px;margin:0;background-size:100% 100%}
-  #game .intro-copy{width:42%;padding:8px}
-  #game h1{font-size:clamp(2rem,4vw,3.4rem)}
+  #game{height:100%;display:grid;grid-template-rows:auto 1fr;gap:6px}
+  #game .intro{min-height:0;height:42px;margin:0;padding:0;background:none;box-shadow:none}
+  #game .intro-copy{width:100%;padding:0}
+  #game h1{font-size:clamp(1.2rem,2.2vw,1.8rem)}
   #game .intro p{margin-top:6px}
   #game .board{min-height:0;padding:18px 24px 16px;display:flex;flex-direction:column;justify-content:center}
   #game .progress{margin-bottom:4px}
