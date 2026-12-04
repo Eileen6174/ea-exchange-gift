@@ -4,6 +4,9 @@ const byId = id => document.getElementById(id);
 const storageKey = 'gift-circle-v1';
 const licenseStorageKey = 'ea-exchange-gift-license-v1';
 const requiredLicenseKey = 'Eileen6174';
+const supabaseUrl = 'https://lewlfqhluojuocnmzvxv.supabase.co';
+const supabasePublishableKey = 'sb_publishable_5sMrFpopbLtmzveU3GEJCw_066W8Iyb';
+const cloudStateUrl = `${supabaseUrl}/rest/v1/app_state`;
 let events = [];
 let activeEvent;
 let players = [];
@@ -11,6 +14,9 @@ let round = null;
 let families = [];
 let saved;
 let licenseState = null;
+let cloudReady = false;
+let cloudSaveTimer = 0;
+let lastCloudState = '';
 try {
   saved = JSON.parse(localStorage.getItem(storageKey));
   licenseState = JSON.parse(localStorage.getItem(licenseStorageKey));
@@ -103,13 +109,89 @@ function newId() {
   return Array.from(bytes, value => value.toString(16).padStart(8, '0')).join('');
 }
 
+function stateSnapshot() {
+  return { events, activeEventId: activeEvent?.id };
+}
+
+function saveLocalState(state) {
+  localStorage.setItem(storageKey, JSON.stringify(state));
+}
+
+function scheduleCloudSave(state) {
+  if (!cloudReady) return;
+  clearTimeout(cloudSaveTimer);
+  cloudSaveTimer = setTimeout(() => saveCloudState(state), 500);
+}
+
 function persist() {
   Object.assign(activeEvent, { players, round, families, firstPlayerId });
+  const state = stateSnapshot();
   try {
-    localStorage.setItem(storageKey, JSON.stringify({ events, activeEventId: activeEvent.id }));
+    saveLocalState(state);
     byId('storage-status').textContent = '';
   } catch {
     byId('storage-status').textContent = 'Browser storage is unavailable or full. Changes will last until you close or reload this page.';
+  }
+  scheduleCloudSave(state);
+}
+
+async function cloudRequest(path = '', options = {}) {
+  return fetch(`${cloudStateUrl}${path}`, {
+    ...options,
+    headers: {
+      apikey: supabasePublishableKey,
+      'Content-Type': 'application/json',
+      ...options.headers
+    }
+  });
+}
+
+async function saveCloudState(state = stateSnapshot()) {
+  const serialized = JSON.stringify(state);
+  if (serialized === lastCloudState) return;
+  try {
+    const response = await cloudRequest('', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ id: 'global', data: state, updated_at: new Date().toISOString() })
+    });
+    if (!response.ok) throw new Error(`Online save failed (${response.status}).`);
+    lastCloudState = serialized;
+    byId('storage-status').textContent = '';
+  } catch {
+    byId('storage-status').textContent = 'Online sync is unavailable. Changes are still saved on this device.';
+  }
+}
+
+function applyCloudState(state) {
+  if (!state?.events?.length) return false;
+  saved = state;
+  events = state.events;
+  openEvent(events.find(event => event.id === state.activeEventId) ?? events[0]);
+  try { saveLocalState(state); } catch { /* Local fallback is optional when cloud storage works. */ }
+  if (!byId('settings').hidden) renderSettings();
+  renderGame();
+  return true;
+}
+
+async function loadCloudState() {
+  try {
+    const response = await cloudRequest('?id=eq.global&select=data');
+    if (!response.ok) throw new Error(`Online load failed (${response.status}).`);
+    const rows = await response.json();
+    const cloudState = rows[0]?.data;
+    if (cloudState?.events?.length) {
+      lastCloudState = JSON.stringify(cloudState);
+      applyCloudState(cloudState);
+    } else {
+      const hasLocalData = events.length > 1 || events.some(event => event.players?.length);
+      if (hasLocalData) await saveCloudState(stateSnapshot());
+    }
+    cloudReady = true;
+    byId('storage-status').textContent = '';
+  } catch {
+    cloudReady = false;
+    byId('storage-status').textContent = 'Online sync is not configured yet. Data remains saved on this device.';
   }
 }
 
@@ -996,6 +1078,7 @@ if (saved) persist();
 renderLicense();
 renderGame();
 if (!licenseValid()) showAdmin();
+loadCloudState();
 
 let previousLicenseValidity = licenseValid();
 function refreshLicenseValidity() {
@@ -1011,7 +1094,10 @@ function refreshLicenseValidity() {
 }
 setInterval(refreshLicenseValidity, 30000);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) refreshLicenseValidity();
+  if (!document.hidden) {
+    refreshLicenseValidity();
+    if (!spinning) loadCloudState();
+  }
 });
 window.addEventListener('resize', () => requestAnimationFrame(fitEventNames));
 matchMedia('(orientation: landscape)').addEventListener?.('change', event => {
