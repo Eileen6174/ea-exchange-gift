@@ -326,11 +326,11 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   #settings .intro p{margin-top:5px}
   #settings .event-panel{grid-column:1;grid-row:2;margin:0;align-content:start}
   #settings #players-panel{grid-column:2;grid-row:2/5;margin:0;min-height:0;overflow:hidden}
-  #settings #families-panel{grid-column:1;grid-row:3;margin:0;min-height:0;overflow:hidden}
+  #settings #families-panel{grid-column:1;grid-row:3;margin:0;min-height:0;overflow:visible}
   #settings #history-panel{grid-column:1;grid-row:4;margin:0;min-height:0}
   #settings #draw-history{max-height:260px;overflow:auto}
   #settings #players{max-height:calc(100dvh - 245px);overflow:auto}
-  #settings #families{max-height:100%;overflow:auto}
+  #settings #families{min-height:42px;max-height:220px;overflow:auto}
   #settings .player{padding:8px 0}
   #settings .player:first-child{margin-top:7px}
   :root[data-theme="event"] #settings .intro,
