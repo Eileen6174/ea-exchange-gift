@@ -545,3 +545,73 @@ body:not(.game-fullscreen) #game .person strong{
   #settings .event-panel,#settings #players-panel,#settings #families-panel{margin-top:7px;overflow:visible}
   #settings #players,#settings #families{max-height:none;overflow:visible}
 }
+
+/* Fit the Safari visual-rotation fallback inside a portrait phone viewport. */
+@media(orientation:portrait) and (max-width:700px){
+  html:has(body.forced-landscape){overflow:hidden}
+  body.forced-landscape .christmas-decorations{display:none}
+  body.forced-landscape main{
+    height:calc(100% - 40px);
+    min-height:0;
+    padding:3px 0 5px;
+    overflow:auto;
+  }
+  body.forced-landscape .top{height:40px;min-height:40px}
+  body.forced-landscape #game{
+    height:100%;
+    min-height:0;
+    display:grid;
+    grid-template-rows:32px minmax(0,1fr);
+    gap:3px;
+  }
+  body.forced-landscape #game .intro,
+  body.forced-landscape #settings .intro,
+  body.forced-landscape #admin .intro{
+    height:32px;
+    min-height:32px;
+    margin:0;
+    padding:0;
+  }
+  body.forced-landscape #game .intro-copy,
+  body.forced-landscape #settings .intro-copy,
+  body.forced-landscape #admin .intro-copy{width:96%;padding:0}
+  body.forced-landscape #game h1,
+  body.forced-landscape #settings h1,
+  body.forced-landscape #admin h1{font-size:1.15rem}
+  body.forced-landscape #settings .intro p,
+  body.forced-landscape #admin .intro p{display:none}
+  body.forced-landscape #game .board{
+    height:100%;
+    min-height:0;
+    padding:7px 9px 5px;
+    border-radius:12px;
+    overflow:auto;
+  }
+  body.forced-landscape #game .progress{margin:0;font-size:.62rem}
+  body.forced-landscape #game progress{height:4px;margin:2px 0 4px}
+  body.forced-landscape:not(.game-fullscreen) #game .stage{
+    grid-template-columns:minmax(0,120px) auto minmax(0,120px);
+    gap:6px;
+  }
+  body.forced-landscape:not(.game-fullscreen) #game .person{
+    height:142px;
+    gap:3px;
+    padding:5px;
+    border-radius:10px;
+  }
+  body.forced-landscape #game .person h2{font-size:.6rem}
+  body.forced-landscape #game .person strong{font-size:.68rem;padding:1px 3px}
+  body.forced-landscape:not(.game-fullscreen) #game .person .portrait{border-width:2px;border-radius:8px}
+  body.forced-landscape #game .gift{font-size:1rem}
+  body.forced-landscape #game .status{min-height:1em;margin:2px 0;font-size:.62rem}
+  body.forced-landscape #game #first-player-field{margin:0 auto 3px;gap:2px;font-size:.62rem}
+  body.forced-landscape #game #first-player-field select{padding:3px 28px 3px 8px;font-size:.68rem}
+  body.forced-landscape #game #action,
+  body.forced-landscape #game #reset-game{padding:3px 8px;font-size:.64rem}
+  body.forced-landscape #settings,
+  body.forced-landscape #admin{padding-bottom:5px}
+  body.forced-landscape #settings .panel,
+  body.forced-landscape .admin-panel{padding:9px;border-radius:12px;margin-top:5px}
+  body.forced-landscape #settings button,
+  body.forced-landscape #admin button{padding:4px 7px;font-size:.68rem}
+}
