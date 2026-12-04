@@ -44,6 +44,7 @@ body{margin:0;min-height:100vh;background:radial-gradient(circle,#fff7e438 1px,t
 .brand{display:flex;align-items:center;gap:7px;font-size:1.18rem;font-weight:750;white-space:nowrap}
 .brand img{width:26px;height:26px;border-radius:6px;box-shadow:0 2px 8px #3b071566}
 nav{display:flex;gap:4px}
+.short-label{display:none}
 button{font:inherit;font-size:.9rem;font-weight:700;border:1px solid var(--line);background:#184b3b;color:inherit;border-radius:10px;padding:9px 14px;cursor:pointer}
 button:hover:not(:disabled),button[aria-pressed=true]{background:#2b6852}
 .top button{background:#790f26;border-color:#d35d63}
@@ -174,8 +175,8 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
     position:fixed;
     top:0;
     left:0;
-    width:100vh;
-    height:100vw;
+    width:var(--forced-width,100dvh);
+    height:var(--forced-height,100dvw);
     min-height:0;
     overflow:auto;
     transform:rotate(90deg) translateY(-100%);
@@ -198,9 +199,12 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   html,body{width:100%;max-width:100%;overflow-x:hidden}
   body{min-height:100dvh;overflow-y:auto}
   .top{min-height:44px;padding:5px 10px;gap:6px;flex-wrap:nowrap}
-  .brand{min-width:0;font-size:.88rem;overflow:hidden;text-overflow:ellipsis}
-  nav{min-width:0;gap:3px;flex-wrap:nowrap;flex-shrink:1}
-  nav button{min-width:0;padding:5px 7px;font-size:.7rem;border-radius:7px;white-space:nowrap}
+  .brand{flex:0 0 auto;min-width:0;font-size:.88rem;overflow:hidden;text-overflow:ellipsis}
+  .brand span{display:none}
+  nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:1 1 auto;min-width:0;gap:3px}
+  nav button{min-width:0;padding:5px 3px;font-size:.66rem;border-radius:7px;white-space:nowrap;overflow:hidden}
+  nav .wide-label{display:none}
+  nav .short-label{display:inline}
   main{width:calc(100% - 12px);max-width:100%;min-width:0;padding:4px 0 8px}
   #game{display:grid;grid-template-rows:auto minmax(0,1fr);gap:4px}
   #game .intro,#settings .intro,#admin .intro{height:auto;min-height:42px;margin:0;padding:3px 0}
@@ -572,9 +576,12 @@ body:not(.game-fullscreen) #game .person strong{
   body.forced-landscape #admin,
   body.forced-landscape .board,
   body.forced-landscape .panel{max-width:100%;min-width:0}
-  body.forced-landscape .brand{min-width:0;overflow:hidden;text-overflow:ellipsis}
-  body.forced-landscape nav{min-width:0;flex-shrink:1}
-  body.forced-landscape nav button{min-width:0;padding-inline:5px;font-size:.64rem}
+  body.forced-landscape .brand{flex:0 0 auto;min-width:0;overflow:hidden}
+  body.forced-landscape .brand span{display:none}
+  body.forced-landscape nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:1 1 auto;min-width:0;gap:2px}
+  body.forced-landscape nav button{min-width:0;padding-inline:2px;font-size:.6rem;overflow:hidden}
+  body.forced-landscape nav .wide-label{display:none}
+  body.forced-landscape nav .short-label{display:inline}
   body.forced-landscape #game{
     height:100%;
     min-height:0;
