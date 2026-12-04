@@ -30,3 +30,29 @@ on public.app_state for update
 to anon, authenticated
 using (id = 'global')
 with check (id = 'global');
+
+-- Photos are stored separately so stale event saves cannot erase them.
+create table if not exists public.player_photos (
+  player_id text primary key,
+  photo text not null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.player_photos enable row level security;
+grant select, insert, update, delete on public.player_photos to anon, authenticated;
+
+drop policy if exists "Public can read player photos" on public.player_photos;
+create policy "Public can read player photos"
+on public.player_photos for select to anon, authenticated using (true);
+
+drop policy if exists "Public can create player photos" on public.player_photos;
+create policy "Public can create player photos"
+on public.player_photos for insert to anon, authenticated with check (true);
+
+drop policy if exists "Public can update player photos" on public.player_photos;
+create policy "Public can update player photos"
+on public.player_photos for update to anon, authenticated using (true) with check (true);
+
+drop policy if exists "Public can delete player photos" on public.player_photos;
+create policy "Public can delete player photos"
+on public.player_photos for delete to anon, authenticated using (true);

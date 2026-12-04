@@ -7,6 +7,7 @@ const requiredLicenseKey = 'Eileen6174';
 const supabaseUrl = 'https://lewlfqhluojuocnmzvxv.supabase.co';
 const supabasePublishableKey = 'sb_publishable_5sMrFpopbLtmzveU3GEJCw_066W8Iyb';
 const cloudStateUrl = `${supabaseUrl}/rest/v1/app_state`;
+const cloudPhotosUrl = `${supabaseUrl}/rest/v1/player_photos`;
 let events = [];
 let activeEvent;
 let players = [];
@@ -17,6 +18,8 @@ let licenseState = null;
 let cloudReady = false;
 let cloudSaveTimer = 0;
 let lastCloudState = '';
+let localRevision = 0;
+let cloudLoadRequest = 0;
 try {
   saved = JSON.parse(localStorage.getItem(storageKey));
   licenseState = JSON.parse(localStorage.getItem(licenseStorageKey));
@@ -117,6 +120,19 @@ function stateSnapshot() {
   return { events, activeEventId: activeEvent?.id };
 }
 
+function cloudStateSnapshot(state = stateSnapshot()) {
+  return {
+    ...state,
+    events: state.events.map(event => ({
+      ...event,
+      players: (event.players ?? []).map(player => {
+        const { photo: ignoredPhoto, ...withoutPhoto } = player;
+        return withoutPhoto;
+      })
+    }))
+  };
+}
+
 function saveLocalState(state) {
   localStorage.setItem(storageKey, JSON.stringify(state));
 }
@@ -129,6 +145,7 @@ function scheduleCloudSave(state) {
 
 function persist() {
   Object.assign(activeEvent, { players, round, families, firstPlayerId });
+  localRevision++;
   const state = stateSnapshot();
   try {
     saveLocalState(state);
@@ -151,13 +168,14 @@ async function cloudRequest(path = '', options = {}) {
 }
 
 async function saveCloudState(state = stateSnapshot()) {
-  const serialized = JSON.stringify(state);
+  const cloudState = cloudStateSnapshot(state);
+  const serialized = JSON.stringify(cloudState);
   if (serialized === lastCloudState) return true;
   try {
     const response = await cloudRequest('', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify({ id: 'global', data: state, updated_at: new Date().toISOString() })
+      body: JSON.stringify({ id: 'global', data: cloudState, updated_at: new Date().toISOString() })
     });
     if (!response.ok) throw new Error(`Online save failed (${response.status}).`);
     lastCloudState = serialized;
@@ -167,6 +185,59 @@ async function saveCloudState(state = stateSnapshot()) {
     byId('storage-status').textContent = 'Online sync is unavailable. Changes are still saved on this device.';
     return false;
   }
+}
+
+async function cloudPhotoRequest(path = '', options = {}) {
+  return fetch(`${cloudPhotosUrl}${path}`, {
+    ...options,
+    headers: {
+      apikey: supabasePublishableKey,
+      'Content-Type': 'application/json',
+      ...options.headers
+    }
+  });
+}
+
+async function saveCloudPhoto(player) {
+  try {
+    const response = player.photo ? await cloudPhotoRequest('', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ player_id: player.id, photo: player.photo, updated_at: new Date().toISOString() })
+    }) : await cloudPhotoRequest(`?player_id=eq.${encodeURIComponent(player.id)}`, { method: 'DELETE' });
+    if (!response.ok) throw new Error(`Photo save failed (${response.status}).`);
+    return true;
+  } catch {
+    byId('storage-status').textContent = 'The player photo could not be saved online.';
+    return false;
+  }
+}
+
+async function hydrateCloudPhotos(state) {
+  const response = await cloudPhotoRequest('?select=player_id,photo');
+  if (!response.ok) throw new Error(`Photo load failed (${response.status}).`);
+  const savedPhotos = new Map((await response.json()).map(row => [row.player_id, row.photo]));
+  const legacyPhotos = [];
+  for (const event of state.events ?? []) {
+    for (const player of event.players ?? []) {
+      if (savedPhotos.has(player.id)) player.photo = savedPhotos.get(player.id);
+      else if (player.photo) legacyPhotos.push(player);
+      else player.photo = '';
+    }
+  }
+  for (const player of legacyPhotos) {
+    if (!await saveCloudPhoto(player)) throw new Error('Existing photo migration failed.');
+  }
+  return legacyPhotos.length > 0;
+}
+
+async function saveStatePhotos(state) {
+  for (const event of state.events ?? []) {
+    for (const player of event.players ?? []) {
+      if (player.photo && !await saveCloudPhoto(player)) return false;
+    }
+  }
+  return true;
 }
 
 function applyCloudState(state) {
@@ -181,17 +252,30 @@ function applyCloudState(state) {
 }
 
 async function loadCloudState() {
+  const request = ++cloudLoadRequest;
+  const revision = localRevision;
   try {
     const response = await cloudRequest('?id=eq.global&select=data');
     if (!response.ok) throw new Error(`Online load failed (${response.status}).`);
     const rows = await response.json();
+    if (request !== cloudLoadRequest || revision !== localRevision) {
+      cloudReady = true;
+      return;
+    }
     const cloudState = rows[0]?.data;
     if (cloudState?.events?.length) {
-      lastCloudState = JSON.stringify(cloudState);
+      const migratedPhotos = await hydrateCloudPhotos(cloudState);
+      lastCloudState = migratedPhotos ? '' : JSON.stringify(cloudStateSnapshot(cloudState));
       applyCloudState(cloudState);
+      cloudReady = true;
+      if (migratedPhotos) await saveCloudState(cloudState);
     } else {
       const hasLocalData = events.length > 1 || events.some(event => event.players?.length);
-      if (hasLocalData) await saveCloudState(stateSnapshot());
+      if (hasLocalData) {
+        const localState = stateSnapshot();
+        await saveStatePhotos(localState);
+        await saveCloudState(localState);
+      }
     }
     cloudReady = true;
     byId('storage-status').textContent = '';
@@ -884,18 +968,28 @@ byId('player-form').onsubmit = async event => {
   byId('recipient-person').setCustomValidity('');
   const details = { name, photo, family, excludes: checkedValues('exclusions'),
     excludedFamilies: selectedFamilyExclusions(), manualRecipientId };
+  let savedPlayer;
   if (editing) {
     Object.assign(editing, details);
     delete editing.photoSource;
     delete editing.photoAdjustment;
+    savedPlayer = editing;
   }
-  else players.push({ id: newId(), ...details });
+  else {
+    savedPlayer = { id: newId(), ...details };
+    players.push(savedPlayer);
+  }
   byId('editor-status').textContent = 'Saving player and photo online…';
   setPlayerSaveDisabled(true);
   saveRoster();
   clearTimeout(cloudSaveTimer);
-  await saveCloudState(stateSnapshot());
+  const photoSaved = await saveCloudPhoto(savedPlayer);
+  const stateSaved = await saveCloudState(stateSnapshot());
   setPlayerSaveDisabled(false);
+  if (!photoSaved || !stateSaved) {
+    byId('editor-status').textContent = 'Online save failed. Check the database setup and try Save player again.';
+    return;
+  }
   byId('editor').close();
 };
 byId('cancel').onclick = () => byId('editor').close();
