@@ -41,8 +41,8 @@ body{margin:0;min-height:100vh;background:radial-gradient(circle,#fff7e438 1px,t
 @keyframes snowfall{to{transform:translate(var(--snow-drift),var(--snow-drop))}}
 @media(prefers-reduced-motion:reduce){.snow::before,.snow::after{animation:none}}
 .top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:15px max(5vw,14px);border-bottom:2px solid #e5b452;background:linear-gradient(100deg,#8e102b,#b51531 65%,#86142a)}
-.brand{font-size:1.18rem;font-weight:750;white-space:nowrap}
-.brand span{margin-right:5px}
+.brand{display:flex;align-items:center;gap:7px;font-size:1.18rem;font-weight:750;white-space:nowrap}
+.brand img{width:26px;height:26px;border-radius:6px;box-shadow:0 2px 8px #3b071566}
 nav{display:flex;gap:4px}
 button{font:inherit;font-size:.9rem;font-weight:700;border:1px solid var(--line);background:#184b3b;color:inherit;border-radius:10px;padding:9px 14px;cursor:pointer}
 button:hover:not(:disabled),button[aria-pressed=true]{background:#2b6852}
