@@ -28,6 +28,16 @@ let gameMessage = '';
 let firstPlayerId = '';
 let fullScreen = false;
 
+async function requestLandscapeMode() {
+  try {
+    const installed = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+    if (!installed && !document.fullscreenElement) await document.documentElement.requestFullscreen?.();
+    await screen.orientation?.lock?.('landscape');
+  } catch {
+    // Browsers that do not support orientation locking keep the rotate-device prompt visible.
+  }
+}
+
 function fitEventName(element, minimumSize = 10) {
   element.style.removeProperty('font-size');
   if (!element.clientWidth) return;
@@ -821,6 +831,7 @@ byId('player-import-file').onchange = async event => {
 byId('game-tab').onclick = () => showSettings(false);
 byId('settings-tab').onclick = () => showSettings(true);
 byId('admin-tab').onclick = () => showAdmin();
+byId('rotate-landscape').onclick = () => requestLandscapeMode();
 byId('reset-game').onclick = () => {
   if (!requireValidLicense()) return;
   if (spinning || !round) return;
@@ -993,3 +1004,7 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refreshLicenseValidity();
 });
 window.addEventListener('resize', () => requestAnimationFrame(fitEventNames));
+
+if (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches) {
+  requestLandscapeMode();
+}

@@ -1,0 +1,19 @@
+{
+  "name": "EA Exchange Gift",
+  "short_name": "EA Gift",
+  "description": "Set up your group and draw gift recipients one at a time.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0c3529",
+  "theme_color": "#9e1530",
+  "icons": [
+    {
+      "src": "present-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -161,6 +161,7 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   }
   .orientation-notice h1{width:100%;max-width:12ch;font-size:clamp(1.75rem,8vw,2.5rem);line-height:1.05;letter-spacing:-.03em;overflow-wrap:normal}
   .orientation-notice p{max-width:32ch;color:var(--muted)}
+  .orientation-notice button{margin-top:8px}
   .orientation-device{
     width:48px;
     height:76px;
