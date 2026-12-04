@@ -49,16 +49,8 @@ async function requestLandscapeMode() {
     // Safari and some embedded browsers do not expose fullscreen orientation locking.
   }
   if (!locked && matchMedia('(orientation: portrait)').matches) {
-    sizeForcedLandscape();
-    document.body.classList.add('forced-landscape');
-    requestAnimationFrame(fitEventNames);
+    byId('orientation-help').textContent = 'Automatic rotation is not supported by this browser. Turn your phone sideways to continue.';
   }
-}
-
-function sizeForcedLandscape() {
-  const viewport = window.visualViewport;
-  document.body.style.setProperty('--forced-width', `${viewport?.height ?? window.innerHeight}px`);
-  document.body.style.setProperty('--forced-height', `${viewport?.width ?? window.innerWidth}px`);
 }
 
 function fitEventName(element, minimumSize = 10) {
@@ -1107,14 +1099,10 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 window.addEventListener('resize', () => {
-  if (document.body.classList.contains('forced-landscape')) sizeForcedLandscape();
   requestAnimationFrame(fitEventNames);
 });
-window.visualViewport?.addEventListener('resize', () => {
-  if (document.body.classList.contains('forced-landscape')) sizeForcedLandscape();
-});
 matchMedia('(orientation: landscape)').addEventListener?.('change', event => {
-  if (event.matches) document.body.classList.remove('forced-landscape');
+  if (event.matches) byId('orientation-help').textContent = 'EA Exchange Gift is designed for landscape mode on mobile devices.';
 });
 
 if (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches) {
