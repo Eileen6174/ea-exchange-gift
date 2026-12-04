@@ -97,6 +97,9 @@ select{width:100%;font:inherit;color:#fff8e8;background:#154936;border:1px solid
 .section-head{justify-content:space-between;flex-wrap:wrap}
 .section-actions{flex-wrap:wrap;justify-content:flex-end}
 .compact-action{padding:5px 9px;font-size:.72rem;border-radius:8px}
+.family-row{flex-wrap:nowrap;gap:5px;padding:7px 0}
+.family-row .player-info{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.group-action{flex:0 0 auto;padding:4px 7px;font-size:.68rem;border-radius:7px}
 #families-panel h2{font-size:.9rem}
 .scroll-list-wrap{position:relative;min-height:0}
 .scroll-indicator{
@@ -368,8 +371,8 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   #settings .intro p{margin-top:5px}
   #settings .event-panel{grid-column:1;grid-row:2;margin:0;align-content:start}
   #settings #players-panel{grid-column:2;grid-row:2/5;margin:0;min-height:0;overflow:hidden}
-  #settings #families-panel{grid-column:1;grid-row:3;margin:0;min-height:0;overflow:visible}
-  #settings #history-panel{grid-column:1;grid-row:4;margin:0;min-height:0}
+  #settings #families-panel{grid-column:1;grid-row:3;margin:0;min-width:0;min-height:0;overflow:hidden}
+  #settings #history-panel{grid-column:1;grid-row:4;margin:0;min-width:0;min-height:0;overflow:hidden}
   #settings #draw-history{max-height:260px;overflow:auto}
   #settings #players{max-height:calc(100dvh - 245px);overflow:auto}
   #settings #families{min-height:42px;max-height:220px;overflow:auto}
@@ -615,7 +618,8 @@ body:not(.game-fullscreen) #game .person strong{
     gap:clamp(4px,1.5vw,10px);
   }
   body:not(.game-fullscreen) #game .person{height:clamp(176px,49dvh,230px);gap:4px;padding:7px 6px}
-  #settings .event-panel,#settings #players-panel,#settings #families-panel,#settings #history-panel{margin-top:7px;overflow:visible}
+  #settings .event-panel,#settings #players-panel{margin-top:7px;overflow:visible}
+  #settings #families-panel,#settings #history-panel{margin-top:7px;min-width:0;overflow:hidden}
   #settings #players{max-height:none;overflow:visible}
   #settings #families,#settings #draw-history{max-height:150px;overflow:auto}
 }

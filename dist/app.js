@@ -583,17 +583,19 @@ function renderSettings() {
   renderPlayers();
   const rows = Array.from(familyGroups(), ([key, name]) => {
     const row = document.createElement('div');
-    row.className = 'player';
+    row.className = 'player family-row';
     const info = document.createElement('div');
     info.className = 'player-info';
     const title = document.createElement('strong');
     title.textContent = name;
     info.append(title);
     const edit = document.createElement('button');
-    edit.textContent = 'Edit group';
+    edit.className = 'group-action';
+    edit.textContent = 'Edit';
     edit.setAttribute('aria-label', `Edit family group ${name}`);
     edit.onclick = () => openFamilyEditor(key, name);
     const remove = document.createElement('button');
+    remove.className = 'group-action';
     remove.textContent = 'Delete';
     remove.setAttribute('aria-label', `Delete family group ${name}`);
     remove.onclick = () => {
