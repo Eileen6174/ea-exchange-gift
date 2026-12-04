@@ -521,7 +521,7 @@ function renderPlayers() {
   const groups = familyGroups();
   const rows = players.map(player => {
     const row = document.createElement('div');
-    row.className = 'player';
+    row.className = 'player player-row';
     const avatar = document.createElement('div');
     avatar.className = 'small portrait';
     portrait(avatar, player);

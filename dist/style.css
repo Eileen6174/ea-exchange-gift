@@ -127,6 +127,18 @@ select{width:100%;font:inherit;color:#fff8e8;background:#154936;border:1px solid
 #history-event-name{margin:5px 0 18px;color:var(--muted)}
 #history-pairings{margin:0 0 20px}
 .player{border-top:1px solid var(--line);padding:12px 0;flex-wrap:wrap}
+.player-row{flex-wrap:nowrap;gap:6px;padding:6px 0}
+.player-row>.small{width:34px;flex:0 0 34px;border-radius:8px}
+.player-row .player-info{min-width:0;max-height:2.55rem;overflow:hidden;line-height:1.12}
+.player-row .player-info>strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.player-row .player-info p{
+  display:inline;
+  margin:0;
+  font-size:.6rem!important;
+  line-height:1.1;
+}
+.player-row .player-info p+p::before{content:" · ";color:var(--accent)}
+.player-row>button{flex:0 0 auto;padding:4px 6px;font-size:.65rem;border-radius:7px}
 .player:first-child{margin-top:14px}
 .player-info{flex:1;min-width:100px;overflow-wrap:anywhere}
 .player-info p,fieldset p,#storage-status,#editor-status{color:var(--muted);font-size:.9rem}
