@@ -97,6 +97,24 @@ select{width:100%;font:inherit;color:#fff8e8;background:#154936;border:1px solid
 .section-head{justify-content:space-between;flex-wrap:wrap}
 .section-actions{flex-wrap:wrap;justify-content:flex-end}
 .compact-action{padding:5px 9px;font-size:.72rem;border-radius:8px}
+#families-panel h2{font-size:.9rem}
+.scroll-list-wrap{position:relative;min-height:0}
+.scroll-indicator{
+  position:absolute;
+  right:6px;
+  bottom:5px;
+  padding:2px 7px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  color:var(--accent);
+  background:#0a2f24e8;
+  font-size:.65rem;
+  font-weight:700;
+  pointer-events:none;
+  box-shadow:0 2px 8px #0007;
+}
+#families:has(+.scroll-indicator:not([hidden])),
+#draw-history:has(+.scroll-indicator:not([hidden])){padding-bottom:28px}
 .import-status{min-height:1.4em;margin-top:8px;color:var(--muted);font-size:.9rem}
 .history-entry{border-top:1px solid var(--line);padding:8px 0}
 .history-entry:first-child{margin-top:10px}
@@ -597,8 +615,9 @@ body:not(.game-fullscreen) #game .person strong{
     gap:clamp(4px,1.5vw,10px);
   }
   body:not(.game-fullscreen) #game .person{height:clamp(176px,49dvh,230px);gap:4px;padding:7px 6px}
-  #settings .event-panel,#settings #players-panel,#settings #families-panel{margin-top:7px;overflow:visible}
-  #settings #players,#settings #families{max-height:none;overflow:visible}
+  #settings .event-panel,#settings #players-panel,#settings #families-panel,#settings #history-panel{margin-top:7px;overflow:visible}
+  #settings #players{max-height:none;overflow:visible}
+  #settings #families,#settings #draw-history{max-height:150px;overflow:auto}
 }
 
 /* Fit the Safari visual-rotation fallback inside a portrait phone viewport. */

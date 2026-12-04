@@ -588,10 +588,7 @@ function renderSettings() {
     info.className = 'player-info';
     const title = document.createElement('strong');
     title.textContent = name;
-    const members = document.createElement('p');
-    const memberNames = players.filter(player => familyKey(player.family) === key).map(player => player.name);
-    members.textContent = memberNames.join(', ') || 'No members yet';
-    info.append(title, members);
+    info.append(title);
     const edit = document.createElement('button');
     edit.textContent = 'Edit group';
     edit.setAttribute('aria-label', `Edit family group ${name}`);
@@ -623,6 +620,7 @@ function renderSettings() {
     rows.push(empty);
   }
   byId('families').replaceChildren(...rows);
+  updateScrollIndicator('families', 'families-scroll-indicator');
 
   const history = [...(activeEvent.history ?? [])].reverse();
   byId('clear-history').disabled = !history.length;
@@ -646,6 +644,14 @@ function renderSettings() {
     historyRows.push(empty);
   }
   byId('draw-history').replaceChildren(...historyRows);
+  updateScrollIndicator('draw-history', 'history-scroll-indicator');
+}
+
+function updateScrollIndicator(listId, indicatorId) {
+  requestAnimationFrame(() => {
+    const list = byId(listId);
+    byId(indicatorId).hidden = list.scrollHeight <= list.clientHeight + 1;
+  });
 }
 
 function openHistoryDialog(draw, date) {

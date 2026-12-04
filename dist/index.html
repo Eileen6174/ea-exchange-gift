@@ -64,8 +64,8 @@
       </select>
     </div>
     <div class="panel" id="players-panel"><div class="section-head"><h2>Players <span id="player-count"></span></h2><div class="section-actions"><button id="download-player-template">Download template</button><button id="import-players">Import Excel</button><button class="primary" id="add">Add player</button></div><input id="player-import-file" type="file" accept=".xlsx,.xls,.xlsb,.ods,.csv" hidden></div><p id="import-status" class="import-status" role="status">Download the template, enter player names, then import it here.</p><div id="players"></div></div>
-    <div class="panel" id="families-panel"><div class="section-head"><h2>Family groups</h2><button class="primary compact-action" id="add-family" aria-label="Add family group">+ Group</button></div><div id="families"></div></div>
-    <div class="panel" id="history-panel"><div class="section-head"><h2>Gift history</h2><button id="clear-history">Clear history</button></div><div id="draw-history"></div></div>
+    <div class="panel" id="families-panel"><div class="section-head"><h2>Family groups</h2><button class="primary compact-action" id="add-family" aria-label="Add family group">+ Group</button></div><div class="scroll-list-wrap"><div id="families"></div><span id="families-scroll-indicator" class="scroll-indicator" hidden>Scroll list ↕</span></div></div>
+    <div class="panel" id="history-panel"><div class="section-head"><h2>Gift history</h2><button id="clear-history">Clear history</button></div><div class="scroll-list-wrap"><div id="draw-history"></div><span id="history-scroll-indicator" class="scroll-indicator" hidden>Scroll list ↕</span></div></div>
   </section>
   <section id="admin" hidden>
     <div class="christmas-decorations" aria-hidden="true">
