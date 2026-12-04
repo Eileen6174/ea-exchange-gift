@@ -573,6 +573,7 @@ function renderPlayers() {
     rows.push(empty);
   }
   byId('players').replaceChildren(...rows);
+  updateScrollIndicator('players', 'players-scroll-indicator');
 }
 
 function renderSettings() {

@@ -117,7 +117,14 @@ select{width:100%;font:inherit;color:#fff8e8;background:#154936;border:1px solid
   box-shadow:0 2px 8px #0007;
 }
 #families:has(+.scroll-indicator:not([hidden])),
-#draw-history:has(+.scroll-indicator:not([hidden])){padding-bottom:28px}
+#draw-history:has(+.scroll-indicator:not([hidden])),
+#players:has(+.scroll-indicator:not([hidden])){padding-bottom:36px}
+#players,#families,#draw-history{
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-y pinch-zoom;
+  scrollbar-gutter:stable;
+}
 .import-status{min-height:1.4em;margin-top:8px;color:var(--muted);font-size:.9rem}
 .history-entry{border-top:1px solid var(--line);padding:8px 0}
 .history-entry:first-child{margin-top:10px}
@@ -386,8 +393,8 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   #settings #families-panel{grid-column:1;grid-row:3;margin:0;min-width:0;min-height:0;overflow:hidden}
   #settings #history-panel{grid-column:1;grid-row:4;margin:0;min-width:0;min-height:0;overflow:hidden}
   #settings #draw-history{max-height:260px;overflow:auto}
-  #settings #players{max-height:calc(100dvh - 245px);overflow:auto}
-  #settings #families{min-height:42px;max-height:220px;overflow:auto}
+  #settings #players{min-height:80px;max-height:calc(100dvh - 245px);overflow-y:auto}
+  #settings #families{min-height:42px;max-height:220px;overflow-y:auto}
   #settings .player{padding:8px 0}
   #settings .player:first-child{margin-top:7px}
   :root[data-theme="event"] #settings .intro,
@@ -632,8 +639,8 @@ body:not(.game-fullscreen) #game .person strong{
   body:not(.game-fullscreen) #game .person{height:clamp(176px,49dvh,230px);gap:4px;padding:7px 6px}
   #settings .event-panel,#settings #players-panel{margin-top:7px;overflow:visible}
   #settings #families-panel,#settings #history-panel{margin-top:7px;min-width:0;overflow:hidden}
-  #settings #players{max-height:none;overflow:visible}
-  #settings #families,#settings #draw-history{max-height:150px;overflow:auto}
+  #settings #players{min-height:100px;max-height:190px;overflow-y:auto}
+  #settings #families,#settings #draw-history{min-height:70px;max-height:150px;overflow-y:auto}
 }
 
 /* Fit the Safari visual-rotation fallback inside a portrait phone viewport. */
