@@ -152,7 +152,7 @@ async function cloudRequest(path = '', options = {}) {
 
 async function saveCloudState(state = stateSnapshot()) {
   const serialized = JSON.stringify(state);
-  if (serialized === lastCloudState) return;
+  if (serialized === lastCloudState) return true;
   try {
     const response = await cloudRequest('', {
       method: 'POST',
@@ -162,8 +162,10 @@ async function saveCloudState(state = stateSnapshot()) {
     if (!response.ok) throw new Error(`Online save failed (${response.status}).`);
     lastCloudState = serialized;
     byId('storage-status').textContent = '';
+    return true;
   } catch {
     byId('storage-status').textContent = 'Online sync is unavailable. Changes are still saved on this device.';
+    return false;
   }
 }
 
@@ -827,10 +829,10 @@ byId('player-photo').onchange = async event => {
       if (request !== photoRequest || !byId('editor').open) return;
       const canvas = document.createElement('canvas');
       const size = Math.min(image.naturalWidth, image.naturalHeight);
-      canvas.width = canvas.height = Math.min(400, size);
+      canvas.width = canvas.height = Math.min(240, size);
       canvas.getContext('2d').drawImage(image, (image.naturalWidth - size) / 2,
         (image.naturalHeight - size) / 2, size, size, 0, 0, canvas.width, canvas.height);
-      photo = canvas.toDataURL('image/webp', 0.82);
+      photo = canvas.toDataURL('image/webp', 0.68);
       updatePhoto();
       byId('editor-status').textContent = round ? 'Saving player changes will clear the current draw.' : '';
     } finally {
@@ -861,7 +863,7 @@ byId('family-group').onchange = () => renderFamilyChoices(selectedFamilyExclusio
 byId('recipient-mode').onchange = () => {
   byId('recipient-person').disabled = byId('recipient-mode').value !== 'manual';
 };
-byId('player-form').onsubmit = event => {
+byId('player-form').onsubmit = async event => {
   event.preventDefault();
   if (byId('save').disabled) return;
   const input = byId('player-name');
@@ -888,8 +890,13 @@ byId('player-form').onsubmit = event => {
     delete editing.photoAdjustment;
   }
   else players.push({ id: newId(), ...details });
-  byId('editor').close();
+  byId('editor-status').textContent = 'Saving player and photo online…';
+  setPlayerSaveDisabled(true);
   saveRoster();
+  clearTimeout(cloudSaveTimer);
+  await saveCloudState(stateSnapshot());
+  setPlayerSaveDisabled(false);
+  byId('editor').close();
 };
 byId('cancel').onclick = () => byId('editor').close();
 byId('close-editor').onclick = () => byId('editor').close();
