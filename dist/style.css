@@ -195,12 +195,13 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
 
 /* Compact phone layout for the supported landscape orientation. */
 @media(orientation:landscape) and (max-height:600px) and (max-width:1000px){
-  body{min-height:100dvh;overflow:auto}
+  html,body{width:100%;max-width:100%;overflow-x:hidden}
+  body{min-height:100dvh;overflow-y:auto}
   .top{min-height:44px;padding:5px 10px;gap:6px;flex-wrap:nowrap}
-  .brand{font-size:.88rem}
-  nav{gap:3px;flex-wrap:nowrap}
-  nav button{padding:5px 8px;font-size:.72rem;border-radius:7px;white-space:nowrap}
-  main{width:calc(100% - 16px);padding:4px 0 8px}
+  .brand{min-width:0;font-size:.88rem;overflow:hidden;text-overflow:ellipsis}
+  nav{min-width:0;gap:3px;flex-wrap:nowrap;flex-shrink:1}
+  nav button{min-width:0;padding:5px 7px;font-size:.7rem;border-radius:7px;white-space:nowrap}
+  main{width:calc(100% - 12px);max-width:100%;min-width:0;padding:4px 0 8px}
   #game{display:grid;grid-template-rows:auto minmax(0,1fr);gap:4px}
   #game .intro,#settings .intro,#admin .intro{height:auto;min-height:42px;margin:0;padding:3px 0}
   #game .intro-copy,#settings .intro-copy,#admin .intro-copy{width:92%;padding:0}
@@ -210,7 +211,9 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   #game .progress{margin-bottom:0;font-size:.72rem}
   #game progress{height:5px;margin:3px 0 6px}
   body:not(.game-fullscreen) #game .stage{
-    grid-template-columns:clamp(116px,20vw,150px) auto clamp(116px,20vw,150px);
+    width:100%;
+    min-width:0;
+    grid-template-columns:minmax(0,clamp(100px,20vw,140px)) auto minmax(0,clamp(100px,20vw,140px));
     gap:clamp(5px,2vw,14px);
   }
   body:not(.game-fullscreen) #game .person{
@@ -538,8 +541,11 @@ body:not(.game-fullscreen) #game .person strong{
   #settings .intro,#admin .intro,body:not(.game-fullscreen) #game .intro{height:auto;min-height:42px;margin:0;padding:3px 0}
   #settings .intro-copy,#admin .intro-copy,body:not(.game-fullscreen) #game .intro-copy{width:92%;padding:0}
   body:not(.game-fullscreen) #game .stage{
-    grid-template-columns:clamp(116px,20vw,150px) auto clamp(116px,20vw,150px);
-    gap:clamp(5px,2vw,14px);
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    grid-template-columns:minmax(0,clamp(100px,20vw,140px)) auto minmax(0,clamp(100px,20vw,140px));
+    gap:clamp(4px,1.5vw,10px);
   }
   body:not(.game-fullscreen) #game .person{height:clamp(176px,49dvh,230px);gap:4px;padding:7px 6px}
   #settings .event-panel,#settings #players-panel,#settings #families-panel{margin-top:7px;overflow:visible}
@@ -551,12 +557,24 @@ body:not(.game-fullscreen) #game .person strong{
   html:has(body.forced-landscape){overflow:hidden}
   body.forced-landscape .christmas-decorations{display:none}
   body.forced-landscape main{
+    width:calc(100% - 10px);
+    max-width:100%;
+    min-width:0;
     height:calc(100% - 40px);
     min-height:0;
     padding:3px 0 5px;
     overflow:auto;
   }
   body.forced-landscape .top{height:40px;min-height:40px}
+  body.forced-landscape .top,
+  body.forced-landscape #game,
+  body.forced-landscape #settings,
+  body.forced-landscape #admin,
+  body.forced-landscape .board,
+  body.forced-landscape .panel{max-width:100%;min-width:0}
+  body.forced-landscape .brand{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  body.forced-landscape nav{min-width:0;flex-shrink:1}
+  body.forced-landscape nav button{min-width:0;padding-inline:5px;font-size:.64rem}
   body.forced-landscape #game{
     height:100%;
     min-height:0;
@@ -590,8 +608,11 @@ body:not(.game-fullscreen) #game .person strong{
   body.forced-landscape #game .progress{margin:0;font-size:.62rem}
   body.forced-landscape #game progress{height:4px;margin:2px 0 4px}
   body.forced-landscape:not(.game-fullscreen) #game .stage{
-    grid-template-columns:minmax(0,120px) auto minmax(0,120px);
-    gap:6px;
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    grid-template-columns:minmax(0,105px) auto minmax(0,105px);
+    gap:4px;
   }
   body.forced-landscape:not(.game-fullscreen) #game .person{
     height:142px;
