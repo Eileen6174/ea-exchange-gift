@@ -82,6 +82,8 @@ function fitEventName(element, minimumSize = 10) {
 function fitEventNames() {
   fitEventName(byId('event-heading'), 10);
   fitEventName(byId('fullscreen-event-name'), 10);
+  for (const label of document.querySelectorAll('.number-card-name')) fitEventName(label);
+  fitEventName(byId('number-reveal-name'));
 }
 
 function openEvent(event) {
@@ -618,32 +620,34 @@ byId('action').onclick = () => {
   renderGame();
 };
 
-function renderNumberDraw(message = '', flippedCard = null) {
+function renderNumberDraw(message = '') {
   const draw = activeEvent.numberRound;
   const total = players.length;
   const licensed = licenseValid();
   const complete = draw?.turn === total;
-  const giverIndex = draw?.order[draw.turn];
-  const giver = players[giverIndex];
-  const recipient = players[draw?.assignments[giverIndex]];
   const revealed = Boolean(draw && draw.revealed > draw.turn);
   const canStart = !draw || complete;
   const first = byId('number-first');
   const action = byId('number-action');
+  const available = canStart ? players : draw.order.slice(draw.turn).map(index => players[index]);
+  const giver = revealed ? players[draw.order[draw.turn]] :
+    available.find(player => player.id === activeEvent.numberFirstPlayerId);
+  const giverIndex = players.indexOf(giver);
+  const recipient = players[draw?.assignments[giverIndex]];
 
   byId('number-event-name').textContent = activeEvent.name;
   byId('number-progress').textContent = `${draw?.revealed ?? 0} of ${total} revealed`;
   byId('number-first-field').hidden = !canStart || total < 2;
-  first.disabled = !licensed;
-  if (canStart) {
-    first.replaceChildren(new Option('Choose a player', ''), ...players.map(player => new Option(player.name, player.id)));
-    first.value = activeEvent.numberFirstPlayerId ?? '';
-  }
+  first.disabled = !licensed || revealed;
+  first.replaceChildren(new Option('Choose a player', ''), ...available.map(player => new Option(player.name, player.id)));
+  first.value = giver?.id ?? '';
+  portrait(byId('number-picker-photo'), giver);
+  byId('number-picker-name').textContent = giver?.name ?? '';
   byId('number-status').textContent = !licensed ? 'Renew the license in Admin to play.' : message ||
     (complete ? 'Everyone has a gift to give and a gift to receive.' :
       revealed ? `${giver.name} gives a gift to ${recipient.name}.` :
-      giver ? `${giver.name}, pick a number.` :
-      total < 2 ? 'Add at least two players in Settings to begin.' : 'Choose who will give the first gift.');
+      giver ? (canStart ? `Start the draw with ${giver.name}.` : `${giver.name}, pick a number.`) :
+      total < 2 ? 'Add at least two players in Settings to begin.' : 'Choose who will pick a card.');
 
   const numbers = draw?.numbers ?? [];
   const pickedTurns = new Map(numbers.map((number, turn) => [number, turn]));
@@ -653,35 +657,44 @@ function renderNumberDraw(message = '', flippedCard = null) {
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'number-card';
-    card.disabled = !licensed || canStart || revealed || pickedTurn !== undefined;
+    card.disabled = !licensed || canStart || !giver || revealed || pickedTurn !== undefined;
     if (pickedTurn === undefined) {
       card.textContent = number;
       card.setAttribute('aria-label', `Card ${number}`);
       card.onclick = () => {
         if (!requireValidLicense()) return;
+        const selected = draw.order.indexOf(giverIndex, draw.turn);
+        [draw.order[draw.turn], draw.order[selected]] = [draw.order[selected], draw.order[draw.turn]];
         numbers.push(number);
         draw.revealed++;
         persist();
-        renderNumberDraw('', number);
-        action.focus();
+        renderNumberDraw();
+        byId('number-reveal-card').textContent = `Card ${number}`;
+        byId('number-reveal-name').textContent = recipient.name;
+        byId('number-reveal-next').textContent = action.textContent;
+        byId('number-reveal').showModal();
+        fitEventName(byId('number-reveal-name'));
       };
     } else {
       const name = players[draw.assignments[draw.order[pickedTurn]]].name;
       const label = document.createElement('small');
       label.textContent = number;
-      card.append(label, name);
+      const nameLabel = document.createElement('span');
+      nameLabel.className = 'number-card-name';
+      nameLabel.textContent = name;
+      card.append(label, nameLabel);
       card.setAttribute('aria-label', `Card ${number}: ${name}`);
       card.classList.add('number-card-revealed');
-      card.classList.toggle('number-card-flipped', number === flippedCard);
     }
     return card;
   }));
   action.hidden = !canStart && !revealed;
   action.disabled = !licensed || (canStart && total >= 2 && !first.value);
   action.textContent = total < 2 ? 'Go to Settings' : complete ? 'Start a new draw' :
-    revealed ? (draw.revealed === total ? 'Finish draw' : `Continue with ${recipient.name}`) : 'Start draw';
+    revealed ? (draw.revealed === total ? 'Finish draw' : 'Choose next picker') : 'Start draw';
   byId('number-reset').hidden = !draw || complete;
   byId('number-reset').disabled = !licensed;
+  requestAnimationFrame(fitEventNames);
 }
 
 function renderPlayers() {
@@ -1193,12 +1206,22 @@ byId('number-action').onclick = () => {
     persist();
   } else if (draw.revealed > draw.turn) {
     draw.turn++;
+    delete activeEvent.numberFirstPlayerId;
     if (draw.turn === players.length) recordDrawHistory(draw);
     else persist();
   }
   renderNumberDraw();
-  byId('number-cards').querySelector('button:enabled')?.focus();
+  const firstCard = byId('number-cards').querySelector('button:enabled');
+  (firstCard ?? byId('number-first')).focus();
 };
+byId('number-reveal-next').onclick = () => {
+  byId('number-reveal').close();
+  byId('number-action').click();
+};
+byId('number-reveal').addEventListener('close', () => {
+  const draw = activeEvent.numberRound;
+  if (!byId('number-draw').hidden && draw?.revealed > draw?.turn) byId('number-action').focus();
+});
 byId('number-reset').onclick = () => {
   if (!requireValidLicense()) return;
   if (activeEvent.numberRound?.revealed && !confirm(`Reset the number draw for ${activeEvent.name}?`)) return;

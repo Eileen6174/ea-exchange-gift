@@ -50,21 +50,30 @@ nav{display:flex;flex-wrap:wrap;gap:4px}
 #number-draw-title{margin:0;font-size:clamp(1.35rem,3vw,2rem)}
 #number-event-name{color:var(--muted);margin:0;overflow-wrap:anywhere}
 #number-progress{color:var(--muted);white-space:nowrap}
-#number-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:10px}
-#number-cards:empty{display:none}
+.number-layout{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,3fr);gap:clamp(8px,2vw,20px);align-items:start}
+.number-picker{display:grid;gap:10px;justify-items:center;text-align:center;min-width:0}
+.number-picker label{display:grid;gap:4px;width:100%;min-width:0;text-align:left}
+.number-picker select{max-width:100%;min-width:0}
+#number-picker-name{max-width:100%;overflow-wrap:anywhere}
+#number-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,158px),1fr));gap:10px}
 #number-cards .number-card{
-  display:grid;align-content:center;justify-items:center;min-height:78px;
-  padding:8px;border:1px solid var(--accent);font-size:1.4rem;overflow-wrap:anywhere
+  display:grid;align-content:center;justify-items:center;min-width:0;min-height:104px;
+  padding:10px;border:1px solid var(--accent);font-size:1.7rem
 }
 #number-cards .number-card-revealed{
-  background:var(--accent);color:#221a12;opacity:1;font-size:.9rem;line-height:1.25
+  background:var(--accent);color:#221a12;opacity:1;font-size:1rem;line-height:1.25
 }
-.number-card small{font-size:.7rem}
-.number-actions{display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin-top:12px}
-.number-actions label{display:grid;gap:4px;min-width:min(190px,100%);text-align:left}
+.number-card small{font-size:.8rem}
+.number-card-name,#number-reveal-name{display:block;width:100%;white-space:nowrap}
+#number-reveal{
+  width:min(530px,calc(100% - 30px));text-align:center;padding:clamp(16px,5vmin,42px);
+  border:2px solid var(--accent);background:var(--accent);color:#221a12;box-shadow:0 20px 75px #0008
+}
+#number-reveal-name{font-size:clamp(1.85rem,6vw,3rem);margin:8px 0 20px}
+#number-reveal-card{font-weight:700}
 @media(prefers-reduced-motion:no-preference){
-  .number-card-flipped{animation:number-card-flip .32s ease-out}
-  @keyframes number-card-flip{from{transform:perspective(400px) rotateY(-90deg)}to{transform:perspective(400px) rotateY(0)}}
+  #number-reveal[open]{animation:number-card-pop .9s cubic-bezier(.2,.75,.25,1) both}
+  @keyframes number-card-pop{from{transform:perspective(700px) rotateY(-45deg) scale(.35);opacity:.3}to{transform:perspective(700px) rotateY(0) scale(1);opacity:1}}
 }
 button{font:inherit;font-size:.9rem;font-weight:700;border:1px solid var(--line);background:#184b3b;color:inherit;border-radius:10px;padding:9px 14px;cursor:pointer}
 button:hover:not(:disabled),button[aria-pressed=true]{background:#2b6852}
