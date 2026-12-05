@@ -1103,7 +1103,11 @@ byId('clear-history').onclick = () => {
   renderSettings();
 };
 byId('close-history').onclick = () => byId('history-dialog').close();
-byId('print-history').onclick = () => window.print();
+byId('print-history').onclick = () => downloadHistoryPdf(
+  byId('history-event-name').textContent,
+  byId('history-dialog-title').textContent,
+  Array.from(byId('history-pairings').children, item => item.textContent)
+);
 byId('rotate-landscape').onclick = () => requestLandscapeMode(true);
 if (!document.documentElement.requestFullscreen || !screen.orientation?.lock) {
   byId('rotate-landscape').textContent = 'Rotate phone sideways';
