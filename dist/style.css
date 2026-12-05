@@ -49,6 +49,7 @@ nav{display:flex;flex-wrap:wrap;gap:4px}
 #number-draw{max-height:100%;overflow:auto}
 #number-draw-title{margin:0;font-size:clamp(1.35rem,3vw,2rem)}
 .number-event-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.25em 1em}
+.number-reveal-options{display:flex;flex-wrap:wrap;gap:.25em 1em}
 #number-event-name{color:var(--muted);margin:0;overflow-wrap:anywhere}
 .number-reveal-option{display:inline-flex;align-items:center;gap:.4em;font-size:.85em;cursor:pointer}
 .number-reveal-option input{margin:0;accent-color:var(--accent)}
@@ -65,9 +66,9 @@ nav{display:flex;flex-wrap:wrap;gap:4px}
   padding:4px;border:1px solid var(--accent);font-size:1.05rem
 }
 #number-cards .number-card-revealed{
-  background:var(--accent);color:#221a12;opacity:1;font-size:.75rem;line-height:1.25
+  font-size:.75rem;line-height:1.25
 }
-#number-cards .number-card-used{background:var(--accent);color:#221a12;opacity:1}
+#number-cards .number-card-highlighted{background:var(--accent);color:#221a12;opacity:1}
 .number-card small{font-size:.8rem}
 .number-card-name,#number-reveal-name{display:block;width:100%;white-space:nowrap}
 #number-reveal{

@@ -729,7 +729,9 @@ function renderNumberDraw(message = '') {
 
   byId('number-event-name').textContent = activeEvent.name;
   const keepNames = activeEvent.numberKeepNames !== false;
+  const keepColour = activeEvent.numberKeepColour !== false;
   byId('number-keep-names').checked = keepNames;
+  byId('number-keep-colour').checked = keepColour;
   byId('number-progress').textContent = `${draw?.revealed ?? 0} of ${total} revealed`;
   byId('number-first-field').hidden = total < 2;
   first.disabled = !licensed || revealed;
@@ -777,8 +779,8 @@ function renderNumberDraw(message = '') {
     } else {
       card.textContent = number;
       card.setAttribute('aria-label', `Card ${number}, drawn`);
-      card.classList.add('number-card-used');
     }
+    if (pickedTurn !== undefined && keepColour) card.classList.add('number-card-highlighted');
     return card;
   }));
   action.hidden = !canStart && !revealed;
@@ -1277,6 +1279,11 @@ byId('game-tab').onclick = () => showSettings(false);
 byId('number-draw-tab').onclick = () => showView('number-draw');
 byId('number-keep-names').onchange = event => {
   activeEvent.numberKeepNames = event.target.checked;
+  persist();
+  renderNumberDraw();
+};
+byId('number-keep-colour').onchange = event => {
+  activeEvent.numberKeepColour = event.target.checked;
   persist();
   renderNumberDraw();
 };
