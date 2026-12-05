@@ -728,6 +728,8 @@ function renderNumberDraw(message = '') {
   const recipient = players[draw?.assignments[giverIndex]];
 
   byId('number-event-name').textContent = activeEvent.name;
+  const keepNames = activeEvent.numberKeepNames !== false;
+  byId('number-keep-names').checked = keepNames;
   byId('number-progress').textContent = `${draw?.revealed ?? 0} of ${total} revealed`;
   byId('number-first-field').hidden = total < 2;
   first.disabled = !licensed || revealed;
@@ -761,7 +763,7 @@ function renderNumberDraw(message = '') {
         persist();
         revealNumberCard(card, number, recipient.name);
       };
-    } else {
+    } else if (keepNames) {
       const name = players[draw.assignments[draw.order[pickedTurn]]].name;
       const label = document.createElement('small');
       label.textContent = number;
@@ -772,6 +774,10 @@ function renderNumberDraw(message = '') {
       card.append(label, nameLabel);
       card.setAttribute('aria-label', `Card ${number}: ${name}`);
       card.classList.add('number-card-revealed');
+    } else {
+      card.textContent = number;
+      card.setAttribute('aria-label', `Card ${number}, drawn`);
+      card.classList.add('number-card-used');
     }
     return card;
   }));
@@ -1269,6 +1275,11 @@ byId('player-import-file').onchange = async event => {
 };
 byId('game-tab').onclick = () => showSettings(false);
 byId('number-draw-tab').onclick = () => showView('number-draw');
+byId('number-keep-names').onchange = event => {
+  activeEvent.numberKeepNames = event.target.checked;
+  persist();
+  renderNumberDraw();
+};
 byId('number-picker-photo').addEventListener('load', fitNumberPickerPhoto, true);
 byId('number-first').onchange = event => {
   activeEvent.numberFirstPlayerId = event.target.value;

@@ -48,7 +48,10 @@ nav{display:flex;flex-wrap:wrap;gap:4px}
 .short-label{display:none}
 #number-draw{max-height:100%;overflow:auto}
 #number-draw-title{margin:0;font-size:clamp(1.35rem,3vw,2rem)}
+.number-event-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.25em 1em}
 #number-event-name{color:var(--muted);margin:0;overflow-wrap:anywhere}
+.number-reveal-option{display:inline-flex;align-items:center;gap:.4em;font-size:.85em;cursor:pointer}
+.number-reveal-option input{margin:0;accent-color:var(--accent)}
 #number-progress{color:var(--muted);white-space:nowrap}
 .number-layout{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,3fr);gap:clamp(8px,2vw,20px);align-items:start}
 .number-picker{display:grid;gap:10px;justify-items:center;text-align:center;min-width:0}
@@ -64,6 +67,7 @@ nav{display:flex;flex-wrap:wrap;gap:4px}
 #number-cards .number-card-revealed{
   background:var(--accent);color:#221a12;opacity:1;font-size:.75rem;line-height:1.25
 }
+#number-cards .number-card-used{background:var(--accent);color:#221a12;opacity:1}
 .number-card small{font-size:.8rem}
 .number-card-name,#number-reveal-name{display:block;width:100%;white-space:nowrap}
 #number-reveal{
@@ -131,6 +135,15 @@ body.forced-landscape.number-fullscreen main{height:100%}
 @media(max-height:28rem){
   .number-fullscreen #number-draw-title{font-size:1.15rem}
   .number-fullscreen #number-exit-fullscreen{padding:.2em .5em;font-size:.75rem}
+}
+@media(max-width:48rem),(pointer:coarse) and (max-width:70rem),(pointer:coarse) and (max-height:35rem){
+  #number-picker-photo{width:min(100%,38vmin)}
+  .number-fullscreen #number-picker-photo{width:min(100cqw,75cqh,42vmin)}
+}
+@media(max-height:28rem){
+  .number-fullscreen .number-event-meta,.number-fullscreen #number-progress,
+  .number-fullscreen #number-status,.number-fullscreen .number-picker label{font-size:.8rem;line-height:1.2}
+  .number-fullscreen #number-status{margin:.2em 0 .35em}
 }
 button{font:inherit;font-size:.9rem;font-weight:700;border:1px solid var(--line);background:#184b3b;color:inherit;border-radius:10px;padding:9px 14px;cursor:pointer}
 button:hover:not(:disabled),button[aria-pressed=true]{background:#2b6852}
