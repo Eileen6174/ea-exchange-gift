@@ -21,7 +21,7 @@
   <p id="orientation-help">EA Exchange Gift is designed for landscape mode on mobile devices.</p>
   <button id="rotate-landscape" class="primary" type="button">Open in landscape</button>
 </div>
-<header class="top"><div class="brand"><img src="present-logo.svg" alt=""><span>EA Exchange Gift</span></div><nav aria-label="Main navigation"><button id="game-tab" aria-pressed="true"><span class="wide-label">Gift Draw</span><span class="short-label">Draw</span></button><button id="settings-tab" aria-pressed="false">Settings</button><button id="admin-tab" aria-pressed="false">Admin</button><button id="fullscreen-tab"><span class="wide-label">Full screen</span><span class="short-label">Full</span></button></nav></header>
+<header class="top"><div class="brand"><img src="present-logo.svg" alt=""><span>EA Exchange Gift</span></div><nav aria-label="Main navigation"><button id="game-tab" aria-pressed="true"><span class="wide-label">Gift Draw</span><span class="short-label">Draw</span></button><button id="number-draw-tab" aria-label="Number draw" aria-pressed="false"><span class="wide-label">Number draw</span><span class="short-label">Numbers</span></button><button id="settings-tab" aria-pressed="false">Settings</button><button id="admin-tab" aria-pressed="false">Admin</button><button id="fullscreen-tab"><span class="wide-label">Full screen</span><span class="short-label">Full</span></button></nav></header>
 <main>
   <section id="game">
     <button id="exit-fullscreen" aria-label="Exit full screen" title="Exit full screen" hidden>&times;</button>
@@ -47,6 +47,17 @@
       <button id="reset-game" hidden>Reset game</button>
     </div>
     <div id="results" class="panel" hidden><h2>Gift pairings</h2><ol id="pairings"></ol></div>
+  </section>
+  <section id="number-draw" class="panel" aria-labelledby="number-draw-title" hidden>
+    <header class="section-head"><h1 id="number-draw-title">Number draw</h1><span id="number-progress"></span></header>
+    <p id="number-event-name"></p>
+    <p id="number-status" class="status" role="status"></p>
+    <div id="number-cards" role="group" aria-label="Numbered cards"></div>
+    <div class="number-actions">
+      <label id="number-first-field" hidden>First gift giver <select id="number-first"></select></label>
+      <button type="button" class="primary" id="number-action"></button>
+      <button type="button" id="number-reset" hidden>Reset draw</button>
+    </div>
   </section>
   <section id="settings" hidden>
     <div class="christmas-decorations" aria-hidden="true">
@@ -120,7 +131,7 @@
     <h2 id="family-editor-title"></h2>
     <label>Family group name <input id="family-name" required maxlength="60" autocomplete="off"></label>
     <fieldset><legend>Group members</legend><p>Selecting a player moves them from their previous group.</p><div id="family-members"></div></fieldset>
-    <p id="family-editor-status" class="status" hidden>Saving family changes will clear the current draw.</p>
+    <p id="family-editor-status" class="status" hidden>Saving family changes will clear any current draws.</p>
     <div class="dialog-actions"><button type="button" id="cancel-family">Cancel</button><button class="primary">Save family group</button></div>
   </form>
 </dialog>

@@ -44,8 +44,28 @@ body{margin:0;min-height:100vh;background:radial-gradient(circle,#fff7e438 1px,t
 .top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:15px max(5vw,14px);border-bottom:2px solid #e5b452;background:linear-gradient(100deg,#8e102b,#b51531 65%,#86142a)}
 .brand{display:flex;align-items:center;gap:7px;font-size:1.18rem;font-weight:750;white-space:nowrap}
 .brand img{width:26px;height:26px;border-radius:6px;box-shadow:0 2px 8px #3b071566}
-nav{display:flex;gap:4px}
+nav{display:flex;flex-wrap:wrap;gap:4px}
 .short-label{display:none}
+#number-draw{max-height:100%;overflow:auto}
+#number-draw-title{margin:0;font-size:clamp(1.35rem,3vw,2rem)}
+#number-event-name{color:var(--muted);margin:0;overflow-wrap:anywhere}
+#number-progress{color:var(--muted);white-space:nowrap}
+#number-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:10px}
+#number-cards:empty{display:none}
+#number-cards .number-card{
+  display:grid;align-content:center;justify-items:center;min-height:78px;
+  padding:8px;border:1px solid var(--accent);font-size:1.4rem;overflow-wrap:anywhere
+}
+#number-cards .number-card-revealed{
+  background:var(--accent);color:#221a12;opacity:1;font-size:.9rem;line-height:1.25
+}
+.number-card small{font-size:.7rem}
+.number-actions{display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin-top:12px}
+.number-actions label{display:grid;gap:4px;min-width:min(190px,100%);text-align:left}
+@media(prefers-reduced-motion:no-preference){
+  .number-card-flipped{animation:number-card-flip .32s ease-out}
+  @keyframes number-card-flip{from{transform:perspective(400px) rotateY(-90deg)}to{transform:perspective(400px) rotateY(0)}}
+}
 button{font:inherit;font-size:.9rem;font-weight:700;border:1px solid var(--line);background:#184b3b;color:inherit;border-radius:10px;padding:9px 14px;cursor:pointer}
 button:hover:not(:disabled),button[aria-pressed=true]{background:#2b6852}
 .top button{background:#790f26;border-color:#d35d63}
@@ -266,7 +286,7 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   .top{min-height:44px;padding:5px 10px;gap:6px;flex-wrap:nowrap}
   .brand{flex:0 0 auto;min-width:0;font-size:.88rem;overflow:hidden;text-overflow:ellipsis}
   .brand span{display:none}
-  nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:1 1 auto;min-width:0;gap:3px}
+  nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));flex:1 1 auto;min-width:0;gap:3px}
   nav button{min-width:0;padding:5px 3px;font-size:.66rem;border-radius:7px;white-space:nowrap;overflow:hidden}
   nav .wide-label{display:none}
   nav .short-label{display:inline}
@@ -667,7 +687,7 @@ body:not(.game-fullscreen) #game .person strong{
   body.forced-landscape .panel{max-width:100%;min-width:0}
   body.forced-landscape .brand{flex:0 0 auto;min-width:0;overflow:hidden}
   body.forced-landscape .brand span{display:none}
-  body.forced-landscape nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:1 1 auto;min-width:0;gap:2px}
+  body.forced-landscape nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));flex:1 1 auto;min-width:0;gap:2px}
   body.forced-landscape nav button{min-width:0;padding-inline:2px;font-size:.6rem;overflow:hidden}
   body.forced-landscape nav .wide-label{display:none}
   body.forced-landscape nav .short-label{display:inline}

@@ -404,27 +404,40 @@ function portrait(element, player, fallback = '?') {
   }
 }
 
-function recordDrawHistory() {
-  if (!round || round.historyRecorded || round.turn !== players.length) return;
-  const order = round.order ?? players.map((_, index) => index);
+function createDraw(first) {
+  const order = findOrder(players, first);
+  if (!order) return null;
+  const assignments = [];
+  order.forEach((giver, index) => {
+    assignments[giver] = order[(index + 1) % order.length];
+  });
+  return { order, assignments, turn: 0, revealed: 0 };
+}
+
+const blockedDrawMessage = 'These exclusions prevent a draw where each recipient can give next. Update the exclusions in Settings and try again.';
+
+function recordDrawHistory(draw) {
+  if (!draw || draw.historyRecorded || draw.turn !== players.length) return;
+  const order = draw.order ?? players.map((_, index) => index);
   const pairings = order.map(index => ({
     giverId: players[index]?.id ?? '',
     giver: players[index]?.name ?? 'Unknown player',
-    recipientId: players[round.assignments[index]]?.id ?? '',
-    recipient: players[round.assignments[index]]?.name ?? 'Unknown player'
+    recipientId: players[draw.assignments[index]]?.id ?? '',
+    recipient: players[draw.assignments[index]]?.name ?? 'Unknown player'
   }));
   activeEvent.history ??= [];
   activeEvent.history.push({ id: newId(), completedAt: new Date().toISOString(), pairings });
-  round.historyRecorded = true;
+  draw.historyRecorded = true;
   persist();
 }
 
 function renderGame() {
+  if (!byId('number-draw').hidden) renderNumberDraw();
   const licensed = licenseValid();
   const total = players.length;
   const count = round?.revealed ?? 0;
   const completed = Boolean(round && round.turn === total);
-  if (completed) recordDrawHistory();
+  if (completed) recordDrawHistory(round);
   const turn = completed ? total - 1 : round?.turn;
   const giverIndex = round?.order?.[turn] ?? turn;
   const giver = round && players[giverIndex];
@@ -516,14 +529,13 @@ function showFullScreen(active) {
 
 function showView(view) {
   if (spinning) return;
-  byId('game').hidden = view !== 'game';
-  byId('settings').hidden = view !== 'settings';
-  byId('admin').hidden = view !== 'admin';
-  byId('game-tab').setAttribute('aria-pressed', view === 'game');
-  byId('settings-tab').setAttribute('aria-pressed', view === 'settings');
-  byId('admin-tab').setAttribute('aria-pressed', view === 'admin');
+  for (const name of ['game', 'number-draw', 'settings', 'admin']) {
+    byId(name).hidden = view !== name;
+    byId(`${name}-tab`).setAttribute('aria-pressed', view === name);
+  }
   if (view === 'settings') renderSettings();
   else if (view === 'admin') renderLicense();
+  else if (view === 'number-draw') renderNumberDraw();
   else renderGame();
   requestAnimationFrame(fitEventNames);
 }
@@ -589,15 +601,11 @@ byId('action').onclick = () => {
     }
     const first = players.findIndex(player => player.id === firstPlayerId);
     if (first === -1) return;
-    const order = findOrder(players, first);
-    if (!order) {
-      gameMessage = 'These exclusions prevent a draw where each recipient can give next. Update the exclusions in Settings and try again.';
+    const nextDraw = createDraw(first);
+    if (!nextDraw) {
+      gameMessage = blockedDrawMessage;
     } else {
-      const assignments = [];
-      order.forEach((giver, index) => {
-        assignments[giver] = order[(index + 1) % order.length];
-      });
-      round = { order, assignments, turn: 0, revealed: 0 };
+      round = nextDraw;
       persist();
     }
   } else if (round.revealed > round.turn) {
@@ -609,6 +617,72 @@ byId('action').onclick = () => {
   }
   renderGame();
 };
+
+function renderNumberDraw(message = '', flippedCard = null) {
+  const draw = activeEvent.numberRound;
+  const total = players.length;
+  const licensed = licenseValid();
+  const complete = draw?.turn === total;
+  const giverIndex = draw?.order[draw.turn];
+  const giver = players[giverIndex];
+  const recipient = players[draw?.assignments[giverIndex]];
+  const revealed = Boolean(draw && draw.revealed > draw.turn);
+  const canStart = !draw || complete;
+  const first = byId('number-first');
+  const action = byId('number-action');
+
+  byId('number-event-name').textContent = activeEvent.name;
+  byId('number-progress').textContent = `${draw?.revealed ?? 0} of ${total} revealed`;
+  byId('number-first-field').hidden = !canStart || total < 2;
+  first.disabled = !licensed;
+  if (canStart) {
+    first.replaceChildren(new Option('Choose a player', ''), ...players.map(player => new Option(player.name, player.id)));
+    first.value = activeEvent.numberFirstPlayerId ?? '';
+  }
+  byId('number-status').textContent = !licensed ? 'Renew the license in Admin to play.' : message ||
+    (complete ? 'Everyone has a gift to give and a gift to receive.' :
+      revealed ? `${giver.name} gives a gift to ${recipient.name}.` :
+      giver ? `${giver.name}, pick a number.` :
+      total < 2 ? 'Add at least two players in Settings to begin.' : 'Choose who will give the first gift.');
+
+  const numbers = draw?.numbers ?? [];
+  const pickedTurns = new Map(numbers.map((number, turn) => [number, turn]));
+  byId('number-cards').replaceChildren(...players.map((_, index) => {
+    const number = index + 1;
+    const pickedTurn = pickedTurns.get(number);
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'number-card';
+    card.disabled = !licensed || canStart || revealed || pickedTurn !== undefined;
+    if (pickedTurn === undefined) {
+      card.textContent = number;
+      card.setAttribute('aria-label', `Card ${number}`);
+      card.onclick = () => {
+        if (!requireValidLicense()) return;
+        numbers.push(number);
+        draw.revealed++;
+        persist();
+        renderNumberDraw('', number);
+        action.focus();
+      };
+    } else {
+      const name = players[draw.assignments[draw.order[pickedTurn]]].name;
+      const label = document.createElement('small');
+      label.textContent = number;
+      card.append(label, name);
+      card.setAttribute('aria-label', `Card ${number}: ${name}`);
+      card.classList.add('number-card-revealed');
+      card.classList.toggle('number-card-flipped', number === flippedCard);
+    }
+    return card;
+  }));
+  action.hidden = !canStart && !revealed;
+  action.disabled = !licensed || (canStart && total >= 2 && !first.value);
+  action.textContent = total < 2 ? 'Go to Settings' : complete ? 'Start a new draw' :
+    revealed ? (draw.revealed === total ? 'Finish draw' : `Continue with ${recipient.name}`) : 'Start draw';
+  byId('number-reset').hidden = !draw || complete;
+  byId('number-reset').disabled = !licensed;
+}
 
 function renderPlayers() {
   byId('player-count').textContent = `(${players.length})`;
@@ -651,7 +725,7 @@ function renderPlayers() {
     remove.textContent = 'Delete';
     remove.setAttribute('aria-label', `Delete ${player.name}`);
     remove.onclick = () => {
-      const consequence = round ? ' This will also clear the current draw.' : '';
+      const consequence = round || activeEvent.numberRound ? ' This will also clear any current draws.' : '';
       if (!confirm(`Delete ${player.name}?${consequence}`)) return;
       players = players.filter(other => other.id !== player.id);
       for (const other of players) other.excludes = other.excludes.filter(id => id !== player.id);
@@ -697,7 +771,7 @@ function renderSettings() {
       const memberCount = players.filter(player => familyKey(player.family) === key).length;
       const effects = [
         memberCount ? ` ${memberCount} member${memberCount === 1 ? '' : 's'} will become ungrouped.` : '',
-        round ? ' The current draw will also be cleared.' : ''
+        round || activeEvent.numberRound ? ' Any current draws will also be cleared.' : ''
       ].join('');
       if (!confirm(`Delete family group ${name}?${effects}`)) return;
       families = families.filter(family => familyKey(family) !== key);
@@ -773,6 +847,7 @@ function switchEvent(event) {
 
 function saveRoster() {
   round = null;
+  delete activeEvent.numberRound;
   gameMessage = '';
   persist();
   renderSettings();
@@ -850,7 +925,7 @@ function openEditor(player = null) {
   familySelect.value = familyKey(player?.family);
   byId('recipient-mode').value = player?.manualRecipientId ? 'manual' : 'auto';
   renderRecipientChoices(player);
-  byId('editor-status').textContent = round ? 'Saving player changes will clear the current draw.' : '';
+  byId('editor-status').textContent = round || activeEvent.numberRound ? 'Saving player changes will clear any current draws.' : '';
   setPlayerSaveDisabled(false);
   const choices = players.filter(other => other.id !== player?.id)
     .map(other => exclusionChoice(other.id, other.name, player?.excludes.includes(other.id) ?? false));
@@ -866,7 +941,7 @@ function openFamilyEditor(key = null, name = '') {
   const input = byId('family-name');
   input.value = name;
   input.setCustomValidity('');
-  byId('family-editor-status').hidden = !round;
+  byId('family-editor-status').hidden = !round && !activeEvent.numberRound;
   const members = players.map(player => {
     const current = familyKey(player.family);
     const label = current && current !== key ? `${player.name} (in ${player.family})` : player.name;
@@ -926,7 +1001,7 @@ byId('player-photo').onchange = async event => {
         (image.naturalHeight - size) / 2, size, size, 0, 0, canvas.width, canvas.height);
       photo = canvas.toDataURL('image/webp', 0.68);
       updatePhoto();
-      byId('editor-status').textContent = round ? 'Saving player changes will clear the current draw.' : '';
+      byId('editor-status').textContent = round || activeEvent.numberRound ? 'Saving player changes will clear any current draws.' : '';
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -1077,7 +1152,7 @@ byId('player-import-file').onchange = async event => {
       status.textContent = duplicates ? 'No players imported; all named rows were duplicates.' : 'No player names were found below the header row.';
       return;
     }
-    if (round && !confirm(`Import ${imported.length} player${imported.length === 1 ? '' : 's'}? This will clear the current draw.`)) {
+    if ((round || activeEvent.numberRound) && !confirm(`Import ${imported.length} player${imported.length === 1 ? '' : 's'}? This will clear any current draws.`)) {
       status.textContent = 'Import cancelled.';
       return;
     }
@@ -1093,6 +1168,46 @@ byId('player-import-file').onchange = async event => {
   }
 };
 byId('game-tab').onclick = () => showSettings(false);
+byId('number-draw-tab').onclick = () => showView('number-draw');
+byId('number-first').onchange = event => {
+  activeEvent.numberFirstPlayerId = event.target.value;
+  persist();
+  renderNumberDraw();
+};
+byId('number-action').onclick = () => {
+  if (!requireValidLicense()) return;
+  if (players.length < 2) {
+    showSettings(true);
+    return;
+  }
+  const draw = activeEvent.numberRound;
+  if (!draw || draw.turn === players.length) {
+    const first = players.findIndex(player => player.id === activeEvent.numberFirstPlayerId);
+    if (first === -1) return;
+    const nextDraw = createDraw(first);
+    if (!nextDraw) {
+      renderNumberDraw(blockedDrawMessage);
+      return;
+    }
+    activeEvent.numberRound = { ...nextDraw, numbers: [] };
+    persist();
+  } else if (draw.revealed > draw.turn) {
+    draw.turn++;
+    if (draw.turn === players.length) recordDrawHistory(draw);
+    else persist();
+  }
+  renderNumberDraw();
+  byId('number-cards').querySelector('button:enabled')?.focus();
+};
+byId('number-reset').onclick = () => {
+  if (!requireValidLicense()) return;
+  if (activeEvent.numberRound?.revealed && !confirm(`Reset the number draw for ${activeEvent.name}?`)) return;
+  delete activeEvent.numberRound;
+  delete activeEvent.numberFirstPlayerId;
+  persist();
+  renderNumberDraw();
+  byId('number-first').focus();
+};
 byId('settings-tab').onclick = () => showSettings(true);
 byId('admin-tab').onclick = () => showAdmin();
 byId('clear-history').onclick = () => {
