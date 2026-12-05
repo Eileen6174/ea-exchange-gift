@@ -54,6 +54,7 @@ nav{display:flex;flex-wrap:wrap;gap:4px}
 .number-picker{display:grid;gap:10px;justify-items:center;text-align:center;min-width:0}
 .number-picker label{display:grid;gap:4px;width:100%;min-width:0;text-align:left}
 .number-picker select{max-width:100%;min-width:0}
+.number-photo-frame{display:contents}
 #number-picker-photo{width:min(100%,190px);aspect-ratio:3/4;border-radius:12px}
 #number-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,64px),1fr));gap:6px;align-content:start}
 #number-cards .number-card{
@@ -86,27 +87,48 @@ nav{display:flex;flex-wrap:wrap;gap:4px}
 .number-fullscreen{overflow:hidden}
 .number-fullscreen>.top,.number-fullscreen #storage-status{display:none}
 :root .number-fullscreen main{
-  display:block;width:100%;max-width:none;height:100dvh;min-height:0;padding:8px;overflow:hidden
+  display:block;width:100%;max-width:none;height:100dvh;min-height:0;padding:.6vmin;overflow:hidden
 }
+body.forced-landscape.number-fullscreen main{height:100%}
 .number-fullscreen #number-draw{
   display:grid;grid-template-rows:auto auto auto minmax(0,1fr);height:100%;
-  margin:0;padding:clamp(8px,2vmin,18px);overflow:hidden
+  margin:0;padding:1.3vmin;overflow:hidden
 }
-.number-fullscreen #number-draw .section-head{margin:0;gap:8px;flex-wrap:nowrap}
+.number-fullscreen #number-draw .section-head{margin:0;gap:1vmin;flex-wrap:nowrap}
 .number-fullscreen #number-draw-title{flex:1}
-.number-fullscreen #number-status{margin:4px 0 8px;min-height:1em}
-.number-fullscreen .number-layout{min-height:0;align-items:stretch}
-.number-fullscreen .number-picker{grid-auto-rows:max-content;align-content:start;gap:5px;overflow:auto}
-.number-fullscreen #number-picker-photo{width:min(100%,clamp(54px,34dvh,190px))}
-.number-fullscreen #number-cards{min-height:0;overflow:auto}
-@media(max-height:450px){
+.number-fullscreen #number-status{margin:.35em 0 .55em;min-height:1em}
+.number-fullscreen .number-layout{
+  grid-template-columns:minmax(0,min(40%,66dvh)) minmax(0,1fr);
+  min-height:0;gap:1.5vmin;align-items:stretch
+}
+.number-fullscreen .number-picker{
+  grid-template-rows:minmax(0,1fr);grid-auto-rows:max-content;
+  gap:.7vmin;justify-items:stretch;min-height:0
+}
+.number-fullscreen .number-picker button,.number-fullscreen .number-picker select{
+  padding:.4em .65em;font-size:clamp(.7rem,2.1vmin,1.35rem)
+}
+.number-fullscreen .number-photo-frame{
+  display:grid;place-items:center;min-height:0;container-type:size
+}
+.number-fullscreen #number-picker-photo{width:min(100cqw,75cqh)}
+.number-fullscreen #number-cards{
+  grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(var(--card-rows,1),minmax(0,1fr));
+  gap:var(--card-gap,0);min-height:0;align-content:stretch;overflow:hidden
+}
+.number-fullscreen .number-card-row{
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+  gap:var(--card-gap);min-width:0;min-height:0
+}
+.number-fullscreen #number-cards .number-card{
+  min-height:0;padding:.16em;overflow:hidden;font-size:var(--card-font-size,1rem);line-height:1;
+  border-radius:.23em
+}
+.number-fullscreen #number-cards .number-card-revealed{font-size:calc(var(--card-font-size,1rem) * .82)}
+.number-fullscreen #number-cards .number-card small{font-size:.65em}
+@media(max-height:28rem){
   .number-fullscreen #number-draw-title{font-size:1.15rem}
-  .number-fullscreen #number-exit-fullscreen{padding:3px 7px;font-size:.75rem}
-  .number-fullscreen #number-picker-photo{width:min(100%,clamp(42px,24dvh,110px))}
-  .number-fullscreen .number-picker{gap:2px}
-  .number-fullscreen .number-picker select,.number-fullscreen .number-picker button{padding:4px 6px}
-  .number-fullscreen #number-cards{gap:4px;grid-template-columns:repeat(auto-fill,minmax(min(100%,46px),1fr))}
-  .number-fullscreen #number-cards .number-card{min-height:34px}
+  .number-fullscreen #number-exit-fullscreen{padding:.2em .5em;font-size:.75rem}
 }
 button{font:inherit;font-size:.9rem;font-weight:700;border:1px solid var(--line);background:#184b3b;color:inherit;border-radius:10px;padding:9px 14px;cursor:pointer}
 button:hover:not(:disabled),button[aria-pressed=true]{background:#2b6852}

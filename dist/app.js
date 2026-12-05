@@ -83,8 +83,54 @@ function fitEventName(element, minimumSize = 10) {
 function fitEventNames() {
   fitEventName(byId('event-heading'), 10);
   fitEventName(byId('fullscreen-event-name'), 10);
-  for (const label of document.querySelectorAll('.number-card-name')) fitEventName(label);
+  fitNumberCardGrid();
+  const numberFullscreen = document.body.classList.contains('number-fullscreen');
+  for (const label of document.querySelectorAll('.number-card-name')) fitEventName(label, numberFullscreen ? 0 : 10);
   fitEventName(byId('number-reveal-name'));
+}
+
+function fitNumberCardGrid() {
+  const grid = byId('number-cards');
+  const cards = [...grid.querySelectorAll('.number-card')];
+  if (!cards.length) return;
+  if (!document.body.classList.contains('number-fullscreen')) {
+    if (grid.firstElementChild.classList.contains('number-card-row')) grid.replaceChildren(...cards);
+    return;
+  }
+  const { clientWidth: width, clientHeight: height } = grid;
+  if (!width || !height) return;
+
+  const gap = Math.min(width, height) * Math.min(0.014, 0.18 / Math.sqrt(cards.length));
+  let best;
+  // Leave room for a name on each card while maximizing its usable height.
+  // Each candidate spreads the cards across rows whose counts differ by at most one.
+  for (let rows = 1; rows <= cards.length; rows++) {
+    const columns = Math.ceil(cards.length / rows);
+    const cardWidth = (width - gap * (columns - 1)) / columns;
+    const cardHeight = (height - gap * (rows - 1)) / rows;
+    const score = Math.min(cardWidth / 1.45, cardHeight);
+    if (!best || score > best.score) best = { rows, cardWidth, cardHeight, score };
+  }
+
+  grid.style.setProperty('--card-gap', `${gap}px`);
+  grid.style.setProperty('--card-font-size', `${Math.min(best.cardWidth, best.cardHeight) * 0.44}px`);
+  grid.style.setProperty('--card-rows', best.rows);
+  if (grid.firstElementChild.classList.contains('number-card-row') && grid.children.length === best.rows) return;
+
+  const focusedCard = grid.contains(document.activeElement) ? document.activeElement : null;
+  const cardsPerRow = Math.floor(cards.length / best.rows);
+  const extraCards = cards.length % best.rows;
+  let start = 0;
+  const contents = Array.from({ length: best.rows }, (_, index) => {
+    const row = document.createElement('div');
+    row.className = 'number-card-row';
+    const end = start + cardsPerRow + Number(index < extraCards);
+    row.append(...cards.slice(start, end));
+    start = end;
+    return row;
+  });
+  grid.replaceChildren(...contents);
+  focusedCard?.focus({ preventScroll: true });
 }
 
 function openEvent(event) {
@@ -1459,6 +1505,9 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('resize', () => {
   requestAnimationFrame(fitEventNames);
 });
+new ResizeObserver(() => {
+  if (document.body.classList.contains('number-fullscreen')) requestAnimationFrame(fitEventNames);
+}).observe(byId('number-cards'));
 matchMedia('(orientation: landscape)').addEventListener?.('change', event => {
   if (event.matches) byId('orientation-help').textContent = 'EA Exchange Gift is designed for landscape mode on mobile devices.';
 });
