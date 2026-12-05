@@ -85,8 +85,21 @@ function fitEventNames() {
   fitEventName(byId('fullscreen-event-name'), 10);
   fitNumberCardGrid();
   const numberFullscreen = document.body.classList.contains('number-fullscreen');
+  if (numberFullscreen) fitNumberPickerPhoto();
   for (const label of document.querySelectorAll('.number-card-name')) fitEventName(label, numberFullscreen ? 0 : 10);
   fitEventName(byId('number-reveal-name'));
+}
+
+function fitNumberPickerPhoto() {
+  const frame = byId('number-picker-photo');
+  const image = frame.querySelector('img');
+  if (!image?.naturalWidth || !image.naturalHeight) {
+    frame.style.removeProperty('--picker-photo-source-width');
+    return;
+  }
+  // A 3:4 cover crop can upscale a wide image even when its width fits.
+  const portraitWidth = Math.min(image.naturalWidth, image.naturalHeight * 0.75);
+  frame.style.setProperty('--picker-photo-source-width', `${portraitWidth / window.devicePixelRatio}px`);
 }
 
 function fitNumberCardGrid() {
@@ -1256,6 +1269,7 @@ byId('player-import-file').onchange = async event => {
 };
 byId('game-tab').onclick = () => showSettings(false);
 byId('number-draw-tab').onclick = () => showView('number-draw');
+byId('number-picker-photo').addEventListener('load', fitNumberPickerPhoto, true);
 byId('number-first').onchange = event => {
   activeEvent.numberFirstPlayerId = event.target.value;
   persist();

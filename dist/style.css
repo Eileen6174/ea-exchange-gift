@@ -111,7 +111,9 @@ body.forced-landscape.number-fullscreen main{height:100%}
 .number-fullscreen .number-photo-frame{
   display:grid;place-items:center;min-height:0;container-type:size
 }
-.number-fullscreen #number-picker-photo{width:min(100cqw,75cqh)}
+.number-fullscreen #number-picker-photo{
+  width:min(100cqw,54cqh,16rem,var(--picker-photo-source-width,100cqw))
+}
 .number-fullscreen #number-cards{
   grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(var(--card-rows,1),minmax(0,1fr));
   gap:var(--card-gap,0);min-height:0;align-content:stretch;overflow:hidden
