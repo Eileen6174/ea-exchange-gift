@@ -54,26 +54,59 @@ nav{display:flex;flex-wrap:wrap;gap:4px}
 .number-picker{display:grid;gap:10px;justify-items:center;text-align:center;min-width:0}
 .number-picker label{display:grid;gap:4px;width:100%;min-width:0;text-align:left}
 .number-picker select{max-width:100%;min-width:0}
-#number-picker-name{max-width:100%;overflow-wrap:anywhere}
-#number-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,158px),1fr));gap:10px}
+#number-picker-photo{width:min(100%,190px);aspect-ratio:3/4;border-radius:12px}
+#number-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,64px),1fr));gap:6px;align-content:start}
 #number-cards .number-card{
-  display:grid;align-content:center;justify-items:center;min-width:0;min-height:104px;
-  padding:10px;border:1px solid var(--accent);font-size:1.7rem
+  display:grid;grid-template-columns:minmax(0,1fr);align-content:center;justify-items:center;min-width:0;min-height:44px;
+  padding:4px;border:1px solid var(--accent);font-size:1.05rem
 }
 #number-cards .number-card-revealed{
-  background:var(--accent);color:#221a12;opacity:1;font-size:1rem;line-height:1.25
+  background:var(--accent);color:#221a12;opacity:1;font-size:.75rem;line-height:1.25
 }
 .number-card small{font-size:.8rem}
 .number-card-name,#number-reveal-name{display:block;width:100%;white-space:nowrap}
 #number-reveal{
-  width:min(530px,calc(100% - 30px));text-align:center;padding:clamp(16px,5vmin,42px);
+  width:min(480px,calc(100% - 30px));height:min(240px,calc(100% - 24px));text-align:center;padding:clamp(16px,5vmin,36px);
   border:2px solid var(--accent);background:var(--accent);color:#221a12;box-shadow:0 20px 75px #0008
 }
+#number-reveal[open]{display:grid;grid-template-columns:minmax(0,1fr);align-content:center;justify-items:center}
 #number-reveal-name{font-size:clamp(1.85rem,6vw,3rem);margin:8px 0 20px}
 #number-reveal-card{font-weight:700}
+#number-reveal.number-card-flying #number-reveal-card{font-size:clamp(1.8rem,6vw,3rem)}
+#number-reveal.number-card-flying #number-reveal-name,#number-reveal-next:disabled{display:none}
 @media(prefers-reduced-motion:no-preference){
-  #number-reveal[open]{animation:number-card-pop .9s cubic-bezier(.2,.75,.25,1) both}
-  @keyframes number-card-pop{from{transform:perspective(700px) rotateY(-45deg) scale(.35);opacity:.3}to{transform:perspective(700px) rotateY(0) scale(1);opacity:1}}
+  #number-reveal.number-card-flying{animation:number-card-flight var(--reveal-duration) ease-in-out both}
+  @keyframes number-card-flight{
+    0%{transform:translate(var(--card-x),var(--card-y)) scale(var(--card-scale))}
+    30%{transform:translate(calc(var(--card-x) * .55),calc(var(--card-y) * .55 - 36px)) rotate(-12deg) scale(.42)}
+    65%{transform:translate(22px,-28px) rotate(7deg) scale(.72)}
+    100%{transform:translate(0,0) rotate(0) scale(1)}
+  }
+}
+.number-fullscreen{overflow:hidden}
+.number-fullscreen>.top,.number-fullscreen #storage-status{display:none}
+:root .number-fullscreen main{
+  display:block;width:100%;max-width:none;height:100dvh;min-height:0;padding:8px;overflow:hidden
+}
+.number-fullscreen #number-draw{
+  display:grid;grid-template-rows:auto auto auto minmax(0,1fr);height:100%;
+  margin:0;padding:clamp(8px,2vmin,18px);overflow:hidden
+}
+.number-fullscreen #number-draw .section-head{margin:0;gap:8px;flex-wrap:nowrap}
+.number-fullscreen #number-draw-title{flex:1}
+.number-fullscreen #number-status{margin:4px 0 8px;min-height:1em}
+.number-fullscreen .number-layout{min-height:0;align-items:stretch}
+.number-fullscreen .number-picker{grid-auto-rows:max-content;align-content:start;gap:5px;overflow:auto}
+.number-fullscreen #number-picker-photo{width:min(100%,clamp(54px,34dvh,190px))}
+.number-fullscreen #number-cards{min-height:0;overflow:auto}
+@media(max-height:450px){
+  .number-fullscreen #number-draw-title{font-size:1.15rem}
+  .number-fullscreen #number-exit-fullscreen{padding:3px 7px;font-size:.75rem}
+  .number-fullscreen #number-picker-photo{width:min(100%,clamp(42px,24dvh,110px))}
+  .number-fullscreen .number-picker{gap:2px}
+  .number-fullscreen .number-picker select,.number-fullscreen .number-picker button{padding:4px 6px}
+  .number-fullscreen #number-cards{gap:4px;grid-template-columns:repeat(auto-fill,minmax(min(100%,46px),1fr))}
+  .number-fullscreen #number-cards .number-card{min-height:34px}
 }
 button{font:inherit;font-size:.9rem;font-weight:700;border:1px solid var(--line);background:#184b3b;color:inherit;border-radius:10px;padding:9px 14px;cursor:pointer}
 button:hover:not(:disabled),button[aria-pressed=true]{background:#2b6852}

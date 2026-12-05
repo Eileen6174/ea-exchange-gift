@@ -4,6 +4,7 @@ const byId = id => document.getElementById(id);
 const storageKey = 'gift-circle-v1';
 const licenseStorageKey = 'ea-exchange-gift-license-v1';
 const requiredLicenseKey = 'Eileen6174';
+const numberRevealDuration = 5000;
 const supabaseUrl = 'https://lewlfqhluojuocnmzvxv.supabase.co';
 const supabasePublishableKey = 'sb_publishable_5sMrFpopbLtmzveU3GEJCw_066W8Iyb';
 const cloudStateUrl = `${supabaseUrl}/rest/v1/app_state`;
@@ -515,8 +516,11 @@ function renderFullScreenControls() {
 
 function showFullScreen(active) {
   fullScreen = active;
-  document.body.classList.toggle('game-fullscreen', active);
-  byId('exit-fullscreen').hidden = !active;
+  const numberMode = active && !byId('number-draw').hidden;
+  document.body.classList.toggle('game-fullscreen', active && !numberMode);
+  document.body.classList.toggle('number-fullscreen', numberMode);
+  byId('exit-fullscreen').hidden = !active || numberMode;
+  byId('number-exit-fullscreen').hidden = !numberMode;
   if (!active) {
     try {
       screen.orientation?.unlock?.();
@@ -526,7 +530,7 @@ function showFullScreen(active) {
   }
   renderFullScreenControls();
   requestAnimationFrame(fitEventNames);
-  byId(active ? 'exit-fullscreen' : 'fullscreen-tab').focus();
+  byId(active ? (numberMode ? 'number-exit-fullscreen' : 'exit-fullscreen') : 'fullscreen-tab').focus();
 }
 
 function showView(view) {
@@ -620,7 +624,36 @@ byId('action').onclick = () => {
   renderGame();
 };
 
+function revealNumberCard(card, number, name) {
+  const dialog = byId('number-reveal');
+  const heading = byId('number-reveal-name');
+  const next = byId('number-reveal-next');
+  const origin = card.getBoundingClientRect();
+  byId('number-reveal-card').textContent = `Card ${number}`;
+  heading.textContent = '';
+  next.textContent = '';
+  next.disabled = true;
+  dialog.classList.remove('number-card-flying');
+  dialog.showModal();
+  const target = dialog.getBoundingClientRect();
+  dialog.style.setProperty('--card-x', `${origin.left + (origin.width - target.width) / 2 - target.left}px`);
+  dialog.style.setProperty('--card-y', `${origin.top + (origin.height - target.height) / 2 - target.top}px`);
+  dialog.style.setProperty('--card-scale', Math.min(origin.width / target.width, origin.height / target.height));
+  dialog.style.setProperty('--reveal-duration', `${numberRevealDuration}ms`);
+  dialog.classList.add('number-card-flying');
+  window.setTimeout(() => {
+    dialog.classList.remove('number-card-flying');
+    renderNumberDraw();
+    heading.textContent = name;
+    next.textContent = byId('number-action').textContent;
+    next.disabled = false;
+    fitEventName(heading);
+    next.focus();
+  }, numberRevealDuration);
+}
+
 function renderNumberDraw(message = '') {
+  if (byId('number-reveal').classList.contains('number-card-flying')) return;
   const draw = activeEvent.numberRound;
   const total = players.length;
   const licensed = licenseValid();
@@ -637,12 +670,11 @@ function renderNumberDraw(message = '') {
 
   byId('number-event-name').textContent = activeEvent.name;
   byId('number-progress').textContent = `${draw?.revealed ?? 0} of ${total} revealed`;
-  byId('number-first-field').hidden = !canStart || total < 2;
+  byId('number-first-field').hidden = total < 2;
   first.disabled = !licensed || revealed;
   first.replaceChildren(new Option('Choose a player', ''), ...available.map(player => new Option(player.name, player.id)));
   first.value = giver?.id ?? '';
   portrait(byId('number-picker-photo'), giver);
-  byId('number-picker-name').textContent = giver?.name ?? '';
   byId('number-status').textContent = !licensed ? 'Renew the license in Admin to play.' : message ||
     (complete ? 'Everyone has a gift to give and a gift to receive.' :
       revealed ? `${giver.name} gives a gift to ${recipient.name}.` :
@@ -668,12 +700,7 @@ function renderNumberDraw(message = '') {
         numbers.push(number);
         draw.revealed++;
         persist();
-        renderNumberDraw();
-        byId('number-reveal-card').textContent = `Card ${number}`;
-        byId('number-reveal-name').textContent = recipient.name;
-        byId('number-reveal-next').textContent = action.textContent;
-        byId('number-reveal').showModal();
-        fitEventName(byId('number-reveal-name'));
+        revealNumberCard(card, number, recipient.name);
       };
     } else {
       const name = players[draw.assignments[draw.order[pickedTurn]]].name;
@@ -682,6 +709,7 @@ function renderNumberDraw(message = '') {
       const nameLabel = document.createElement('span');
       nameLabel.className = 'number-card-name';
       nameLabel.textContent = name;
+      card.title = name;
       card.append(label, nameLabel);
       card.setAttribute('aria-label', `Card ${number}: ${name}`);
       card.classList.add('number-card-revealed');
@@ -1218,6 +1246,9 @@ byId('number-reveal-next').onclick = () => {
   byId('number-reveal').close();
   byId('number-action').click();
 };
+byId('number-reveal').addEventListener('cancel', event => {
+  if (byId('number-reveal-next').disabled) event.preventDefault();
+});
 byId('number-reveal').addEventListener('close', () => {
   const draw = activeEvent.numberRound;
   if (!byId('number-draw').hidden && draw?.revealed > draw?.turn) byId('number-action').focus();
@@ -1354,7 +1385,7 @@ byId('event-form').onsubmit = event => {
 };
 byId('fullscreen-tab').onclick = async () => {
   if (!requireValidLicense()) return;
-  showSettings(false);
+  if (byId('number-draw').hidden) showSettings(false);
   showFullScreen(true);
   try {
     await document.documentElement.requestFullscreen?.();
@@ -1363,7 +1394,7 @@ byId('fullscreen-tab').onclick = async () => {
     // The landscape game layout also works without native orientation control.
   }
 };
-byId('exit-fullscreen').onclick = () => {
+byId('exit-fullscreen').onclick = byId('number-exit-fullscreen').onclick = () => {
   showFullScreen(false);
   if (document.fullscreenElement) document.exitFullscreen();
 };
