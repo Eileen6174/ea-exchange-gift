@@ -10,10 +10,10 @@
 <link rel="icon" href="present-logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="present-logo-180.png" sizes="180x180">
 <link rel="manifest" href="app.webmanifest">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=draw-volume-1">
 <script defer src="xlsx.full.min.js"></script>
 <script defer src="history-pdf.js"></script>
-<script defer src="app.js"></script>
+<script defer src="app.js?v=draw-volume-1"></script>
 <div class="snow" aria-hidden="true"></div>
 <div class="orientation-notice" role="status">
   <div class="orientation-device" aria-hidden="true"></div>
@@ -21,10 +21,10 @@
   <p id="orientation-help">EA Exchange Gift is designed for landscape mode on mobile devices.</p>
   <button id="rotate-landscape" class="primary" type="button">Open in landscape</button>
 </div>
-<header class="top"><div class="brand"><img src="present-logo.svg" alt=""><span>EA Exchange Gift</span></div><nav aria-label="Main navigation"><button id="game-tab" aria-pressed="true"><span class="wide-label">Gift Draw</span><span class="short-label">Draw</span></button><button id="number-draw-tab" aria-label="Number draw" aria-pressed="false"><span class="wide-label">Number draw</span><span class="short-label">Numbers</span></button><button id="settings-tab" aria-pressed="false">Settings</button><button id="admin-tab" aria-pressed="false">Admin</button><button id="fullscreen-tab"><span class="wide-label">Full screen</span><span class="short-label">Full</span></button></nav></header>
+<header class="top"><div class="brand"><img src="present-logo.svg" alt=""><span>EA Exchange Gift</span></div><nav aria-label="Main navigation"><button id="game-tab" aria-pressed="true"><span class="wide-label">Gift Draw</span><span class="short-label">Draw</span></button><button id="number-draw-tab" aria-label="Number draw" aria-pressed="false"><span class="wide-label">Number draw</span><span class="short-label">Numbers</span></button><button id="settings-tab" aria-pressed="false">Settings</button><button id="admin-tab" aria-pressed="false">Admin</button><div class="fullscreen-entry-controls"><button id="fullscreen-tab"><span class="wide-label">Full screen</span><span class="short-label">Full</span></button><label id="draw-volume-control">Sound volume <input id="draw-volume" type="range" min="0" max="100" value="100"></label></div></nav></header>
 <main>
   <section id="game">
-    <button id="exit-fullscreen" aria-label="Exit full screen" title="Exit full screen" hidden>&times;</button>
+    <div id="gift-fullscreen-controls"><button id="exit-fullscreen" aria-label="Exit full screen" title="Exit full screen" hidden>&times;</button></div>
     <div class="christmas-decorations" aria-hidden="true">
       <img class="christmas-decoration christmas-santa" src="christmas-santa-premium.png" alt="">
       <img class="christmas-decoration christmas-tree" src="christmas-tree-premium.png" alt="">
@@ -38,6 +38,7 @@
         <article class="person"><h2>Gift Recipient</h2><div id="recipient-photo" class="portrait"></div><strong id="recipient-name"></strong></article>
       </div>
       <p id="game-status" class="status" role="status"></p>
+      <button type="button" id="play-reveal-sound" hidden>Play reveal sound</button>
       <p id="fullscreen-hint" hidden></p>
       <button class="primary" id="fullscreen-start" hidden>Start draw</button>
       <label id="first-player-field" hidden>First gift giver

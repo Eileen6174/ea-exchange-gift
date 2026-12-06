@@ -580,6 +580,9 @@ function showFullScreen(active) {
   document.body.classList.toggle('number-fullscreen', numberMode);
   byId('exit-fullscreen').hidden = !active || numberMode;
   byId('number-exit-fullscreen').hidden = !numberMode;
+  const volumeControl = byId('draw-volume-control');
+  if (active) byId(numberMode ? 'number-exit-fullscreen' : 'exit-fullscreen').before(volumeControl);
+  else byId('fullscreen-tab').after(volumeControl);
   if (!active) {
     try {
       screen.orientation?.unlock?.();
@@ -613,10 +616,134 @@ function showAdmin() {
   showView('admin');
 }
 
+let filmAudio;
+let drawGain;
+let filmClick;
+let revealSoundBuffer;
+const revealAudio = new Audio('recipient-reveal.mp3');
+revealAudio.loop = true;
+revealAudio.preload = 'auto';
+const drawVolume = byId('draw-volume');
+drawVolume.addEventListener('input', () => {
+  const volume = drawVolume.valueAsNumber / 100;
+  revealAudio.volume = volume;
+  revealAudio.muted = volume === 0;
+  if (drawGain) drawGain.gain.value = volume;
+});
+let stopRevealSound = () => {};
+
+function prepareFilmSound() {
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) return;
+  try {
+    filmAudio ??= new AudioContext();
+    if (!drawGain) {
+      drawGain = filmAudio.createGain();
+      drawGain.gain.value = drawVolume.valueAsNumber / 100;
+      drawGain.connect(filmAudio.destination);
+    }
+    if (!filmClick) {
+      const sampleRate = filmAudio.sampleRate;
+      filmClick = filmAudio.createBuffer(1, Math.ceil(sampleRate * 0.06), sampleRate);
+      const samples = filmClick.getChannelData(0);
+      let previousNoise = 0;
+      for (let i = 0; i < samples.length; i++) {
+        const time = i / sampleRate;
+        const noise = Math.random() * 2 - 1;
+        const texture = (noise - previousNoise * 0.65) * 0.09;
+        previousNoise = noise;
+        // Two short impacts imitate the film advancing and the sprocket settling.
+        const echoTime = time - 0.023;
+        const impact = Math.exp(-time * 155);
+        const echo = echoTime > 0 ? 0.5 * Math.exp(-echoTime * 200) : 0;
+        const tone = 0.12 * Math.sin(2 * Math.PI * 590 * time);
+        const edgeFade = Math.min(1, i / (sampleRate * 0.001), (samples.length - 1 - i) / (sampleRate * 0.004));
+        samples[i] = (texture + tone) * (impact + echo) * edgeFade;
+      }
+    }
+    // Resume from the draw gesture so browsers can allow playback.
+    if (filmAudio.state !== 'running') filmAudio.resume().catch(() => {});
+  } catch {
+    // The draw can proceed when browser audio is unavailable.
+  }
+}
+
+function playFilmClick(remainingMs) {
+  if (document.hidden || filmAudio?.state !== 'running' || !filmClick || !drawGain) return;
+  if (remainingMs < filmClick.duration * 1000) return;
+  const source = filmAudio.createBufferSource();
+  source.buffer = filmClick;
+  source.connect(drawGain);
+  source.start();
+}
+
+function loadRevealSound() {
+  if (!filmAudio) return;
+  revealSoundBuffer ??= fetch('recipient-reveal.mp3')
+    .then(response => {
+      if (!response.ok) throw new Error('Reveal sound could not be loaded.');
+      return response.arrayBuffer();
+    })
+    .then(data => filmAudio.decodeAudioData(data))
+    .catch(() => {
+      revealSoundBuffer = undefined;
+    });
+  return revealSoundBuffer;
+}
+
+async function playRevealSound(bufferPromise) {
+  stopRevealSound();
+  const playButton = byId('play-reveal-sound');
+  let source;
+  let stopped = false;
+  stopRevealSound = () => {
+    stopped = true;
+    playButton.hidden = true;
+    playButton.onclick = null;
+    revealAudio.pause();
+    revealAudio.currentTime = 0;
+    if (source) {
+      source.stop();
+      source = undefined;
+    }
+  };
+
+  const playWithBrowser = async () => {
+    try {
+      await revealAudio.play();
+      if (!stopped) playButton.hidden = true;
+    } catch {
+      if (!stopped) playButton.hidden = false;
+    }
+  };
+  playButton.onclick = playWithBrowser;
+
+  if (filmAudio?.state === 'running' && drawGain) {
+    const buffer = await bufferPromise;
+    if (stopped) return;
+    if (buffer && filmAudio.state === 'running') {
+      try {
+        const nextSource = filmAudio.createBufferSource();
+        nextSource.buffer = buffer;
+        nextSource.loop = true;
+        nextSource.connect(drawGain);
+        nextSource.start();
+        source = nextSource;
+        return;
+      } catch {
+        // Try native playback if Web Audio cannot start the loop.
+      }
+    }
+  }
+  await playWithBrowser();
+}
+
 function spin() {
   const giver = players[round.order[round.turn]];
   const taken = new Set(round.order.slice(0, round.turn).map(index => round.assignments[index]));
   const possible = shuffled(players.filter((player, index) => !taken.has(index) && eligible(giver, player)));
+  prepareFilmSound();
+  const revealSound = loadRevealSound();
   const finish = () => {
     round.revealed = round.turn + 1;
     spinning = false;
@@ -624,6 +751,7 @@ function spin() {
     byId('settings-tab').disabled = false;
     persist();
     renderGame();
+    playRevealSound(revealSound);
   };
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     finish();
@@ -648,6 +776,7 @@ function spin() {
     const player = possible.length > 1 ? possible[frame % possible.length] : null;
     portrait(byId('recipient-photo'), player, frame % 2 ? '✦' : '?');
     byId('recipient-name').textContent = player?.name ?? 'Drawing…';
+    playFilmClick(duration - elapsed);
     frame++;
     const delay = 65 + 1100 * (elapsed / duration) ** 3;
     setTimeout(tick, Math.min(delay, duration - elapsed));
@@ -674,6 +803,7 @@ byId('action').onclick = () => {
       persist();
     }
   } else if (round.revealed > round.turn) {
+    stopRevealSound();
     round.turn++;
     persist();
   } else {
@@ -946,6 +1076,7 @@ function openHistoryDialog(draw, date) {
 
 function switchEvent(event) {
   if (spinning || !event) return;
+  stopRevealSound();
   persist();
   openEvent(event);
   persist();
@@ -954,6 +1085,7 @@ function switchEvent(event) {
 }
 
 function saveRoster() {
+  stopRevealSound();
   round = null;
   delete activeEvent.numberRound;
   gameMessage = '';
@@ -1363,6 +1495,7 @@ byId('reset-game').onclick = () => {
   if (!requireValidLicense()) return;
   if (spinning || !round) return;
   if (round.revealed && !confirm(`Reset the draw for ${activeEvent.name}?`)) return;
+  stopRevealSound();
   round = null;
   firstPlayerId = '';
   gameMessage = '';
