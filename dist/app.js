@@ -620,7 +620,7 @@ let filmAudio;
 let drawGain;
 let filmClick;
 let revealSoundBuffer;
-const revealAudio = new Audio('recipient-reveal.mp3');
+const revealAudio = new Audio('recipient-reveal-whatsapp-remastered.mp3');
 revealAudio.loop = true;
 revealAudio.preload = 'auto';
 const drawVolume = byId('draw-volume');
@@ -679,7 +679,7 @@ function playFilmClick(remainingMs) {
 
 function loadRevealSound() {
   if (!filmAudio) return;
-  revealSoundBuffer ??= fetch('recipient-reveal.mp3')
+  revealSoundBuffer ??= fetch('recipient-reveal-whatsapp-remastered.mp3')
     .then(response => {
       if (!response.ok) throw new Error('Reveal sound could not be loaded.');
       return response.arrayBuffer();
