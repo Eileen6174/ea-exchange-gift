@@ -618,7 +618,7 @@ function showAdmin() {
 
 let filmAudio;
 let drawGain;
-let filmClick;
+let photoTransitionSound;
 let revealSoundBuffer;
 const revealAudio = new Audio('recipient-reveal-whatsapp-remastered.mp3');
 revealAudio.loop = true;
@@ -642,23 +642,21 @@ function prepareFilmSound() {
       drawGain.gain.value = drawVolume.valueAsNumber / 100;
       drawGain.connect(filmAudio.destination);
     }
-    if (!filmClick) {
+    if (!photoTransitionSound) {
       const sampleRate = filmAudio.sampleRate;
-      filmClick = filmAudio.createBuffer(1, Math.ceil(sampleRate * 0.06), sampleRate);
-      const samples = filmClick.getChannelData(0);
-      let previousNoise = 0;
+      photoTransitionSound = filmAudio.createBuffer(1, Math.ceil(sampleRate * 0.115), sampleRate);
+      const samples = photoTransitionSound.getChannelData(0);
+      let filteredNoise = 0;
+      let tonePhase = 0;
       for (let i = 0; i < samples.length; i++) {
         const time = i / sampleRate;
-        const noise = Math.random() * 2 - 1;
-        const texture = (noise - previousNoise * 0.65) * 0.09;
-        previousNoise = noise;
-        // Two short impacts imitate the film advancing and the sprocket settling.
-        const echoTime = time - 0.023;
-        const impact = Math.exp(-time * 155);
-        const echo = echoTime > 0 ? 0.5 * Math.exp(-echoTime * 200) : 0;
-        const tone = 0.12 * Math.sin(2 * Math.PI * 590 * time);
-        const edgeFade = Math.min(1, i / (sampleRate * 0.001), (samples.length - 1 - i) / (sampleRate * 0.004));
-        samples[i] = (texture + tone) * (impact + echo) * edgeFade;
+        filteredNoise += 0.085 * (Math.random() * 2 - 1 - filteredNoise);
+        const air = filteredNoise * 0.19 * Math.exp(-time * 42);
+        tonePhase += 2 * Math.PI * (230 + 190 * Math.exp(-time * 45)) / sampleRate;
+        const body = (0.095 * Math.sin(tonePhase) + 0.028 * Math.sin(2 * tonePhase)) * Math.exp(-time * 41);
+        const shimmer = 0.024 * Math.sin(2 * Math.PI * 1040 * time) * Math.exp(-time * 53);
+        const edgeFade = Math.min(1, time / 0.006, (samples.length - 1 - i) / (sampleRate * 0.014));
+        samples[i] = (air + body + shimmer) * edgeFade;
       }
     }
     // Resume from the draw gesture so browsers can allow playback.
@@ -668,11 +666,13 @@ function prepareFilmSound() {
   }
 }
 
-function playFilmClick(remainingMs) {
-  if (document.hidden || filmAudio?.state !== 'running' || !filmClick || !drawGain) return;
-  if (remainingMs < filmClick.duration * 1000) return;
+function playPhotoTransition(remainingMs, progress, frame) {
+  if (document.hidden || filmAudio?.state !== 'running' || !photoTransitionSound || !drawGain) return;
+  const playbackRate = 1.08 - progress * 0.22 + Math.sin(frame * 2.4) * 0.035;
+  if (remainingMs < photoTransitionSound.duration * 1000 / playbackRate) return;
   const source = filmAudio.createBufferSource();
-  source.buffer = filmClick;
+  source.buffer = photoTransitionSound;
+  source.playbackRate.value = playbackRate;
   source.connect(drawGain);
   source.start();
 }
@@ -776,7 +776,7 @@ function spin() {
     const player = possible.length > 1 ? possible[frame % possible.length] : null;
     portrait(byId('recipient-photo'), player, frame % 2 ? '✦' : '?');
     byId('recipient-name').textContent = player?.name ?? 'Drawing…';
-    playFilmClick(duration - elapsed);
+    playPhotoTransition(duration - elapsed, elapsed / duration, frame);
     frame++;
     const delay = 65 + 1100 * (elapsed / duration) ** 3;
     setTimeout(tick, Math.min(delay, duration - elapsed));
