@@ -28,8 +28,8 @@ try {
   const storedAudio = JSON.parse(localStorage.getItem(audioStorageKey));
   if (storedAudio) audioSettings = {
     master: Math.max(0, Math.min(100, Number(storedAudio.master ?? 100))),
-    music: Math.max(0, Math.min(100, Number(storedAudio.music) || 0)),
-    effects: Math.max(0, Math.min(100, Number(storedAudio.effects) || 0))
+    music: Math.max(0, Math.min(300, Number(storedAudio.music) || 0)),
+    effects: Math.max(0, Math.min(300, Number(storedAudio.effects) || 0))
   };
   licenseState = JSON.parse(localStorage.getItem(licenseStorageKey));
 } catch {
@@ -627,7 +627,12 @@ function showAdmin() {
 let filmAudio;
 let musicGain;
 let effectsGain;
+let audioCompressor;
+let makeupGain;
 let audioLimiter;
+let safetyCeiling;
+let outputAnalyser;
+let revealMediaSource;
 let photoTransitionSound;
 let revealSoundBuffer;
 const revealAudio = new Audio('recipient-reveal-whatsapp-remastered.mp3');
@@ -636,10 +641,11 @@ revealAudio.preload = 'auto';
 const musicVolume = byId('music-volume');
 const effectsVolume = byId('effects-volume');
 const drawVolume = byId('draw-volume');
-// The source music is quiet and the generated transition peaks at roughly -10 dBFS.
-// Boost before a brick-wall-style compressor so both remain audible without clipping.
-const MUSIC_BOOST = 1.8;
-const EFFECTS_BOOST = 3.0;
+// Source normalization and compression provide density; these bus boosts provide headroom
+// for noisy rooms. The final safety stage still prevents samples from exceeding -1 dBFS.
+const MUSIC_BOOST = 2.5;
+const EFFECTS_BOOST = 4.0;
+const OUTPUT_CEILING = 10 ** (-1 / 20);
 
 function applyAudioSettings(save = false) {
   audioSettings.music = musicVolume.valueAsNumber;
@@ -649,7 +655,8 @@ function applyAudioSettings(save = false) {
   const masterLevel = audioSettings.master / 100;
   const musicLevel = masterLevel * audioSettings.music / 100;
   const effectsLevel = masterLevel * audioSettings.effects / 100;
-  revealAudio.volume = musicLevel;
+  // HTMLMediaElement volume cannot exceed 1. Amplification happens in the Web Audio bus.
+  revealAudio.volume = revealMediaSource ? 1 : Math.min(1, musicLevel);
   revealAudio.muted = musicLevel === 0;
   if (musicGain) musicGain.gain.value = musicLevel * MUSIC_BOOST;
   if (effectsGain) effectsGain.gain.value = effectsLevel * EFFECTS_BOOST;
@@ -679,15 +686,37 @@ function prepareFilmSound() {
     if (!audioLimiter) {
       musicGain = filmAudio.createGain();
       effectsGain = filmAudio.createGain();
+      audioCompressor = filmAudio.createDynamicsCompressor();
+      makeupGain = filmAudio.createGain();
       audioLimiter = filmAudio.createDynamicsCompressor();
-      audioLimiter.threshold.value = -3;
+      safetyCeiling = filmAudio.createWaveShaper();
+      outputAnalyser = filmAudio.createAnalyser();
+      audioCompressor.threshold.value = -20;
+      audioCompressor.knee.value = 18;
+      audioCompressor.ratio.value = 5;
+      audioCompressor.attack.value = 0.004;
+      audioCompressor.release.value = 0.18;
+      makeupGain.gain.value = 2;
+      audioLimiter.threshold.value = -1;
       audioLimiter.knee.value = 0;
       audioLimiter.ratio.value = 20;
-      audioLimiter.attack.value = 0.003;
-      audioLimiter.release.value = 0.12;
-      musicGain.connect(audioLimiter);
-      effectsGain.connect(audioLimiter);
-      audioLimiter.connect(filmAudio.destination);
+      audioLimiter.attack.value = 0.001;
+      audioLimiter.release.value = 0.08;
+      const ceilingCurve = new Float32Array(65537);
+      for (let i = 0; i < ceilingCurve.length; i++) {
+        const sample = i / (ceilingCurve.length - 1) * 2 - 1;
+        ceilingCurve[i] = Math.max(-OUTPUT_CEILING, Math.min(OUTPUT_CEILING, sample));
+      }
+      safetyCeiling.curve = ceilingCurve;
+      safetyCeiling.oversample = '4x';
+      outputAnalyser.fftSize = 2048;
+      musicGain.connect(audioCompressor);
+      effectsGain.connect(audioCompressor);
+      audioCompressor.connect(makeupGain);
+      makeupGain.connect(audioLimiter);
+      audioLimiter.connect(safetyCeiling);
+      safetyCeiling.connect(outputAnalyser);
+      outputAnalyser.connect(filmAudio.destination);
       applyAudioSettings();
     }
     if (!photoTransitionSound) {
@@ -706,12 +735,49 @@ function prepareFilmSound() {
         const edgeFade = Math.min(1, time / 0.006, (samples.length - 1 - i) / (sampleRate * 0.014));
         samples[i] = (air + body + shimmer) * edgeFade;
       }
+      normalizeBuffer(photoTransitionSound, 0.72);
     }
     // Resume from the draw gesture so browsers can allow playback.
     if (filmAudio.state !== 'running') filmAudio.resume().catch(() => {});
   } catch {
     // The draw can proceed when browser audio is unavailable.
   }
+}
+
+function bufferLevels(buffer) {
+  let peak = 0;
+  let sumSquares = 0;
+  let sampleCount = 0;
+  for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+    const samples = buffer.getChannelData(channel);
+    for (let i = 0; i < samples.length; i++) {
+      const absolute = Math.abs(samples[i]);
+      if (absolute > peak) peak = absolute;
+      sumSquares += samples[i] * samples[i];
+    }
+    sampleCount += samples.length;
+  }
+  return { peak, rms: Math.sqrt(sumSquares / Math.max(1, sampleCount)) };
+}
+
+function normalizeBuffer(buffer, targetPeak = 0.82) {
+  const { peak } = bufferLevels(buffer);
+  const scale = peak > 0 ? Math.min(8, targetPeak / peak) : 1;
+  for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+    const samples = buffer.getChannelData(channel);
+    for (let i = 0; i < samples.length; i++) samples[i] *= scale;
+  }
+  return scale;
+}
+
+function connectNormalizedSource(source, buffer, destination) {
+  const levels = bufferLevels(buffer);
+  const normalization = filmAudio.createGain();
+  // Normalize average energy, allowing the compressor to control transient peaks.
+  normalization.gain.value = levels.rms > 0 ? Math.min(8, 0.2 / levels.rms) : 1;
+  source.connect(normalization);
+  normalization.connect(destination);
+  return levels;
 }
 
 function playPhotoTransition(remainingMs, progress, frame) {
@@ -721,7 +787,7 @@ function playPhotoTransition(remainingMs, progress, frame) {
   const source = filmAudio.createBufferSource();
   source.buffer = photoTransitionSound;
   source.playbackRate.value = playbackRate;
-  source.connect(effectsGain);
+  connectNormalizedSource(source, photoTransitionSound, effectsGain);
   source.start();
 }
 
@@ -758,6 +824,12 @@ async function playRevealSound(bufferPromise) {
 
   const playWithBrowser = async () => {
     try {
+      prepareFilmSound();
+      if (filmAudio && musicGain && !revealMediaSource) {
+        revealMediaSource = filmAudio.createMediaElementSource(revealAudio);
+        revealMediaSource.connect(musicGain);
+        revealAudio.volume = 1;
+      }
       await revealAudio.play();
       if (!stopped) playButton.hidden = true;
     } catch {
@@ -774,7 +846,7 @@ async function playRevealSound(bufferPromise) {
         const nextSource = filmAudio.createBufferSource();
         nextSource.buffer = buffer;
         nextSource.loop = true;
-        nextSource.connect(musicGain);
+        connectNormalizedSource(nextSource, buffer, musicGain);
         nextSource.start();
         source = nextSource;
         return;
@@ -785,6 +857,74 @@ async function playRevealSound(bufferPromise) {
   }
   await playWithBrowser();
 }
+
+let stopTestSound = () => {};
+
+function measureOutput(duration = 1200) {
+  if (!outputAnalyser) return Promise.resolve(null);
+  const samples = new Float32Array(outputAnalyser.fftSize);
+  let peak = 0;
+  let sumSquares = 0;
+  let sampleCount = 0;
+  const started = performance.now();
+  return new Promise(resolve => {
+    const sample = () => {
+      outputAnalyser.getFloatTimeDomainData(samples);
+      for (const value of samples) {
+        peak = Math.max(peak, Math.abs(value));
+        sumSquares += value * value;
+      }
+      sampleCount += samples.length;
+      if (performance.now() - started < duration) requestAnimationFrame(sample);
+      else resolve({ peak, rms: Math.sqrt(sumSquares / Math.max(1, sampleCount)) });
+    };
+    sample();
+  });
+}
+
+function decibels(value) {
+  return value > 0 ? 20 * Math.log10(value) : -Infinity;
+}
+
+async function runAudioTest(kind) {
+  stopTestSound();
+  prepareFilmSound();
+  await filmAudio?.resume();
+  const status = byId('audio-test-status');
+  status.textContent = 'Playing and measuring…';
+  const sources = [];
+  stopTestSound = () => {
+    for (const source of sources) {
+      try { source.stop(); } catch { /* The source already ended. */ }
+    }
+  };
+  if (kind === 'music') {
+    const buffer = await loadRevealSound();
+    if (!buffer) {
+      status.textContent = 'Music test could not be loaded.';
+      return;
+    }
+    const source = filmAudio.createBufferSource();
+    source.buffer = buffer;
+    connectNormalizedSource(source, buffer, musicGain);
+    source.start(0, Math.min(5, Math.max(0, buffer.duration - 2)), 2);
+    sources.push(source);
+  } else {
+    for (const delay of [0, 0.24, 0.48, 0.72]) {
+      const source = filmAudio.createBufferSource();
+      source.buffer = photoTransitionSound;
+      connectNormalizedSource(source, photoTransitionSound, effectsGain);
+      source.start(filmAudio.currentTime + delay);
+      sources.push(source);
+    }
+  }
+  const levels = await measureOutput(1200);
+  if (!levels) return;
+  status.textContent = `${kind === 'music' ? 'Music' : 'Effects'} output: ${decibels(levels.rms).toFixed(1)} dB RMS, ${decibels(levels.peak).toFixed(1)} dB peak.`;
+}
+
+byId('test-music').onclick = () => runAudioTest('music');
+byId('test-effects').onclick = () => runAudioTest('effects');
 
 function spin() {
   const giver = players[round.order[round.turn]];

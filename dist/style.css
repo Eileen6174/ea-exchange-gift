@@ -314,6 +314,8 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   accent-color:#ffdc8b;
   cursor:pointer;
 }
+.audio-settings .audio-test{grid-column:1/-1;justify-self:start;padding:5px 9px;font-size:.78rem}
+.audio-settings #audio-test-status{grid-column:1/-1;min-height:1.2em;margin:0;font-size:.76rem}
 .fullscreen-entry-controls{
   display:flex;
   align-items:center;
