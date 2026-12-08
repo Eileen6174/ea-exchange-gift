@@ -16,7 +16,7 @@ let players = [];
 let round = null;
 let families = [];
 let saved;
-let audioSettings = { music: 100, effects: 100 };
+let audioSettings = { master: 100, music: 100, effects: 100 };
 let licenseState = null;
 let cloudReady = false;
 let cloudSaveTimer = 0;
@@ -27,6 +27,7 @@ try {
   saved = JSON.parse(localStorage.getItem(storageKey));
   const storedAudio = JSON.parse(localStorage.getItem(audioStorageKey));
   if (storedAudio) audioSettings = {
+    master: Math.max(0, Math.min(100, Number(storedAudio.master ?? 100))),
     music: Math.max(0, Math.min(100, Number(storedAudio.music) || 0)),
     effects: Math.max(0, Math.min(100, Number(storedAudio.effects) || 0))
   };
@@ -587,6 +588,9 @@ function showFullScreen(active) {
   document.body.classList.toggle('number-fullscreen', numberMode);
   byId('exit-fullscreen').hidden = !active || numberMode;
   byId('number-exit-fullscreen').hidden = !numberMode;
+  const volumeControl = byId('draw-volume-control');
+  if (active) byId(numberMode ? 'number-exit-fullscreen' : 'exit-fullscreen').before(volumeControl);
+  else byId('fullscreen-tab').after(volumeControl);
   if (!active) {
     try {
       screen.orientation?.unlock?.();
@@ -631,6 +635,7 @@ revealAudio.loop = true;
 revealAudio.preload = 'auto';
 const musicVolume = byId('music-volume');
 const effectsVolume = byId('effects-volume');
+const drawVolume = byId('draw-volume');
 // The source music is quiet and the generated transition peaks at roughly -10 dBFS.
 // Boost before a brick-wall-style compressor so both remain audible without clipping.
 const MUSIC_BOOST = 1.8;
@@ -641,8 +646,9 @@ function applyAudioSettings(save = false) {
   audioSettings.effects = effectsVolume.valueAsNumber;
   byId('music-volume-value').textContent = `${audioSettings.music}%`;
   byId('effects-volume-value').textContent = `${audioSettings.effects}%`;
-  const musicLevel = audioSettings.music / 100;
-  const effectsLevel = audioSettings.effects / 100;
+  const masterLevel = audioSettings.master / 100;
+  const musicLevel = masterLevel * audioSettings.music / 100;
+  const effectsLevel = masterLevel * audioSettings.effects / 100;
   revealAudio.volume = musicLevel;
   revealAudio.muted = musicLevel === 0;
   if (musicGain) musicGain.gain.value = musicLevel * MUSIC_BOOST;
@@ -655,8 +661,13 @@ function applyAudioSettings(save = false) {
 
 musicVolume.value = audioSettings.music;
 effectsVolume.value = audioSettings.effects;
+drawVolume.value = audioSettings.master;
 musicVolume.addEventListener('input', () => applyAudioSettings(true));
 effectsVolume.addEventListener('input', () => applyAudioSettings(true));
+drawVolume.addEventListener('input', () => {
+  audioSettings.master = drawVolume.valueAsNumber;
+  applyAudioSettings(true);
+});
 applyAudioSettings();
 let stopRevealSound = () => {};
 
