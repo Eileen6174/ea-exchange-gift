@@ -627,26 +627,18 @@ function showAdmin() {
 let filmAudio;
 let musicGain;
 let effectsGain;
-let audioCompressor;
-let makeupGain;
 let audioLimiter;
-let safetyCeiling;
 let outputAnalyser;
 let revealMediaSource;
 let photoTransitionSound;
 let revealSoundBuffer;
-const revealAudio = new Audio('recipient-reveal-whatsapp-remastered.mp3');
+const revealSoundUrl = 'recipient-reveal-whatsapp-remastered.mp3?v=master-20261208-1';
+const revealAudio = new Audio(revealSoundUrl);
 revealAudio.loop = true;
 revealAudio.preload = 'auto';
 const musicVolume = byId('music-volume');
 const effectsVolume = byId('effects-volume');
 const drawVolume = byId('draw-volume');
-// Source normalization and compression provide density; these bus boosts provide headroom
-// for noisy rooms. The final safety stage still prevents samples from exceeding -1 dBFS.
-const MUSIC_BOOST = 2.5;
-const EFFECTS_BOOST = 4.0;
-const OUTPUT_CEILING = 10 ** (-1 / 20);
-
 function applyAudioSettings(save = false) {
   audioSettings.music = musicVolume.valueAsNumber;
   audioSettings.effects = effectsVolume.valueAsNumber;
@@ -655,11 +647,12 @@ function applyAudioSettings(save = false) {
   const masterLevel = audioSettings.master / 100;
   const musicLevel = masterLevel * audioSettings.music / 100;
   const effectsLevel = masterLevel * audioSettings.effects / 100;
-  // HTMLMediaElement volume cannot exceed 1. Amplification happens in the Web Audio bus.
+  // Web Audio gain is linear: 100% is unity and 300% is genuinely 3x (+9.54 dB).
+  // The media-element value is only used by the no-Web-Audio fallback, where browsers cap it at 1.
   revealAudio.volume = revealMediaSource ? 1 : Math.min(1, musicLevel);
   revealAudio.muted = musicLevel === 0;
-  if (musicGain) musicGain.gain.value = musicLevel * MUSIC_BOOST;
-  if (effectsGain) effectsGain.gain.value = effectsLevel * EFFECTS_BOOST;
+  if (musicGain) musicGain.gain.value = musicLevel;
+  if (effectsGain) effectsGain.gain.value = effectsLevel;
   if (save) {
     try { localStorage.setItem(audioStorageKey, JSON.stringify(audioSettings)); }
     catch { byId('storage-status').textContent = 'Audio settings could not be saved on this device.'; }
@@ -686,36 +679,19 @@ function prepareFilmSound() {
     if (!audioLimiter) {
       musicGain = filmAudio.createGain();
       effectsGain = filmAudio.createGain();
-      audioCompressor = filmAudio.createDynamicsCompressor();
-      makeupGain = filmAudio.createGain();
       audioLimiter = filmAudio.createDynamicsCompressor();
-      safetyCeiling = filmAudio.createWaveShaper();
       outputAnalyser = filmAudio.createAnalyser();
-      audioCompressor.threshold.value = -20;
-      audioCompressor.knee.value = 18;
-      audioCompressor.ratio.value = 5;
-      audioCompressor.attack.value = 0.004;
-      audioCompressor.release.value = 0.18;
-      makeupGain.gain.value = 2;
-      audioLimiter.threshold.value = -1;
+      // Web Audio's compressor is not a look-ahead brick wall. A conservative threshold
+      // leaves enough attack margin to keep boosted playback below digital full scale.
+      audioLimiter.threshold.value = -6.5;
       audioLimiter.knee.value = 0;
       audioLimiter.ratio.value = 20;
       audioLimiter.attack.value = 0.001;
       audioLimiter.release.value = 0.08;
-      const ceilingCurve = new Float32Array(65537);
-      for (let i = 0; i < ceilingCurve.length; i++) {
-        const sample = i / (ceilingCurve.length - 1) * 2 - 1;
-        ceilingCurve[i] = Math.max(-OUTPUT_CEILING, Math.min(OUTPUT_CEILING, sample));
-      }
-      safetyCeiling.curve = ceilingCurve;
-      safetyCeiling.oversample = '4x';
       outputAnalyser.fftSize = 2048;
-      musicGain.connect(audioCompressor);
-      effectsGain.connect(audioCompressor);
-      audioCompressor.connect(makeupGain);
-      makeupGain.connect(audioLimiter);
-      audioLimiter.connect(safetyCeiling);
-      safetyCeiling.connect(outputAnalyser);
+      musicGain.connect(audioLimiter);
+      effectsGain.connect(audioLimiter);
+      audioLimiter.connect(outputAnalyser);
       outputAnalyser.connect(filmAudio.destination);
       applyAudioSettings();
     }
@@ -770,14 +746,9 @@ function normalizeBuffer(buffer, targetPeak = 0.82) {
   return scale;
 }
 
-function connectNormalizedSource(source, buffer, destination) {
-  const levels = bufferLevels(buffer);
-  const normalization = filmAudio.createGain();
-  // Normalize average energy, allowing the compressor to control transient peaks.
-  normalization.gain.value = levels.rms > 0 ? Math.min(8, 0.2 / levels.rms) : 1;
-  source.connect(normalization);
-  normalization.connect(destination);
-  return levels;
+function connectSource(source, buffer, destination) {
+  source.connect(destination);
+  return bufferLevels(buffer);
 }
 
 function playPhotoTransition(remainingMs, progress, frame) {
@@ -787,13 +758,13 @@ function playPhotoTransition(remainingMs, progress, frame) {
   const source = filmAudio.createBufferSource();
   source.buffer = photoTransitionSound;
   source.playbackRate.value = playbackRate;
-  connectNormalizedSource(source, photoTransitionSound, effectsGain);
+  connectSource(source, photoTransitionSound, effectsGain);
   source.start();
 }
 
 function loadRevealSound() {
   if (!filmAudio) return;
-  revealSoundBuffer ??= fetch('recipient-reveal-whatsapp-remastered.mp3')
+  revealSoundBuffer ??= fetch(revealSoundUrl)
     .then(response => {
       if (!response.ok) throw new Error('Reveal sound could not be loaded.');
       return response.arrayBuffer();
@@ -846,7 +817,7 @@ async function playRevealSound(bufferPromise) {
         const nextSource = filmAudio.createBufferSource();
         nextSource.buffer = buffer;
         nextSource.loop = true;
-        connectNormalizedSource(nextSource, buffer, musicGain);
+        connectSource(nextSource, buffer, musicGain);
         nextSource.start();
         source = nextSource;
         return;
@@ -907,7 +878,7 @@ async function runAudioTest(kind) {
     }
     const source = filmAudio.createBufferSource();
     source.buffer = buffer;
-    sourceLevels = connectNormalizedSource(source, buffer, musicGain);
+    sourceLevels = connectSource(source, buffer, musicGain);
     source.start(0, Math.min(5, Math.max(0, buffer.duration - 2)), 2);
     sources.push(source);
   } else {
@@ -915,7 +886,7 @@ async function runAudioTest(kind) {
     for (const delay of [0, 0.24, 0.48, 0.72]) {
       const source = filmAudio.createBufferSource();
       source.buffer = photoTransitionSound;
-      connectNormalizedSource(source, photoTransitionSound, effectsGain);
+      connectSource(source, photoTransitionSound, effectsGain);
       source.start(filmAudio.currentTime + delay);
       sources.push(source);
     }
