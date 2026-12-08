@@ -78,6 +78,16 @@ nav{display:flex;flex-wrap:wrap;gap:4px}
 #number-reveal[open]{display:grid;grid-template-columns:minmax(0,1fr);align-content:center;justify-items:center}
 #number-reveal-name{font-size:clamp(1.85rem,6vw,3rem);margin:8px 0 20px}
 #number-reveal-card{font-weight:700}
+.number-recording-tools{margin-top:1rem;padding:1rem;border-top:1px solid #ffffff2a}
+.number-recording-tools h2{font-size:1.15rem;margin:.2rem 0}
+.recording-settings{display:flex;flex-wrap:wrap;gap:.65rem 1rem;padding:.8rem 0}
+.recording-settings label{display:flex;align-items:center;gap:.4rem}
+.recordings-list{display:grid;gap:.5rem;margin:.75rem 0}
+.recording-row{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:.6rem;padding:.5rem;border-radius:10px;background:#ffffff0b}
+.recording-row img{width:44px;height:44px;object-fit:cover;border-radius:50%}
+.recording-row-actions{display:flex;flex-wrap:wrap;gap:.3rem}
+.recording-row-actions button{padding:.35rem .55rem;font-size:.85rem}
+.recording-preview{width:min(100%,480px);margin:.5rem 0}
 #number-reveal.number-card-flying #number-reveal-card{font-size:clamp(1.8rem,6vw,3rem)}
 #number-reveal.number-card-flying #number-reveal-name,#number-reveal-next:disabled{display:none}
 @media(prefers-reduced-motion:no-preference){

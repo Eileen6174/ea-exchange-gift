@@ -45,6 +45,13 @@ let photoRequest = 0;
 let gameMessage = '';
 let firstPlayerId = '';
 let fullScreen = false;
+const recordingPrefsKey = 'ea-number-draw-recording-v1';
+let recordingPrefs = { enabled: true, autoSave: true, music: true, effects: true, quality: 720, fps: 30, delay: 3 };
+let recordingSession = null;
+let recordingFolder = null;
+let recordingDbPromise;
+let recordingPreviewUrl = '';
+try { recordingPrefs = { ...recordingPrefs, ...JSON.parse(localStorage.getItem(recordingPrefsKey) || '{}') }; } catch {}
 
 async function requestLandscapeMode(showMessage = false) {
   let locked = false;
@@ -693,6 +700,8 @@ function prepareFilmSound() {
       effectsGain.connect(audioLimiter);
       audioLimiter.connect(outputAnalyser);
       outputAnalyser.connect(filmAudio.destination);
+      recordingAudioDestination = filmAudio.createMediaStreamDestination();
+      outputAnalyser.connect(recordingAudioDestination);
       applyAudioSettings();
     }
     if (!photoTransitionSound) {
@@ -719,6 +728,74 @@ function prepareFilmSound() {
     // The draw can proceed when browser audio is unavailable.
   }
 }
+
+let recordingAudioDestination;
+function recordingDb() {
+  recordingDbPromise ??= new Promise((resolve, reject) => {
+    const request = indexedDB.open('ea-number-draw-recordings-v1', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('videos', { keyPath: 'id' });
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  return recordingDbPromise;
+}
+async function putRecording(item) {
+  const db = await recordingDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('videos', 'readwrite'); tx.objectStore('videos').put(item);
+    tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+  });
+}
+async function listRecordings() {
+  const db = await recordingDb();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction('videos').objectStore('videos').getAll();
+    request.onsuccess = () => resolve(request.result || []); request.onerror = () => reject(request.error);
+  });
+}
+function recordStatus(text) { byId('recording-status').textContent = text; }
+function safeFilePart(value) { return String(value || 'Player').normalize('NFKD').replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim().replace(/\s+/g, '_').slice(0, 60) || 'Player'; }
+function dateStamp(date) { const d = new Date(date); return `${String(d.getDate()).padStart(2,'0')}${String(d.getMonth()+1).padStart(2,'0')}${d.getFullYear()}`; }
+function recordingMime() { return ['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type => MediaRecorder.isTypeSupported(type)) || ''; }
+function drawRecordingFrame(ctx, canvas, info, elapsed) {
+  const { giver, recipient, number, eventName, imageCache, startedAt } = info;
+  const w=canvas.width,h=canvas.height,t=elapsed/1000;
+  const gradient=ctx.createLinearGradient(0,0,w,h); gradient.addColorStop(0,'#0c3529'); gradient.addColorStop(1,'#176244'); ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
+  ctx.fillStyle='rgba(255,255,255,.07)'; for(let i=0;i<28;i++){let x=(i*173+t*18)%w,y=(i*97+t*24)%h;ctx.beginPath();ctx.arc(x,y,2+(i%3),0,Math.PI*2);ctx.fill();}
+  ctx.textAlign='center';ctx.fillStyle='#fff0cf';ctx.font=`bold ${Math.round(h*.055)}px Georgia`;ctx.fillText(eventName,w/2,h*.11);
+  const cardW=w*.34,cardH=h*.68,cx=w/2,cy=h*.55; const progress=Math.min(1,elapsed/numberRevealDuration); const eased=progress<.5?4*progress**3:1-(-2*progress+2)**3/2;
+  ctx.save();ctx.translate(cx,cy);ctx.rotate((1-progress)*.12);ctx.scale(.4+.6*eased,.4+.6*eased);ctx.fillStyle='#f7e7c4';ctx.strokeStyle='#d6ad61';ctx.lineWidth=7;roundRect(ctx,-cardW/2,-cardH/2,cardW,cardH,24);ctx.fill();ctx.stroke();ctx.fillStyle='#193a2c';ctx.font=`bold ${Math.round(h*.23)}px Georgia`;ctx.fillText(`No. ${number}`,0,h*.07);ctx.restore();
+  if(progress>=1){
+    const photoSize=Math.min(w*.23,h*.4),y=h*.28;ctx.fillStyle='#fff0cf';ctx.font=`bold ${Math.round(h*.045)}px Georgia`;ctx.fillText(`${giver.name} gives to ${recipient.name}`,w/2,h*.2);
+    for(const [person,x] of [[giver,w*.28],[recipient,w*.72]]){const image=imageCache.get(person.id);ctx.save();ctx.beginPath();ctx.arc(x,y+photoSize/2,photoSize/2,0,Math.PI*2);ctx.clip();if(image?.complete&&image.naturalWidth)ctx.drawImage(image,x-photoSize/2,y,photoSize,photoSize);else{ctx.fillStyle='#ddbd74';ctx.fillRect(x-photoSize/2,y,photoSize,photoSize);ctx.fillStyle='#123c2d';ctx.font=`bold ${Math.round(photoSize*.25)}px sans-serif`;ctx.fillText(person.name.slice(0,2).toUpperCase(),x,y+photoSize*.58);}ctx.restore();ctx.fillStyle='#fff';ctx.font=`bold ${Math.round(h*.04)}px sans-serif`;ctx.fillText(person.name,x,y+photoSize+36);}
+    ctx.fillStyle='#f7d879';ctx.font=`bold ${Math.round(h*.12)}px Georgia`;ctx.fillText(`🎁  ${number}  🎁`,w/2,h*.91);
+    if(t>numberRevealDuration/1000){for(let i=0;i<24;i++){let px=(i*131+t*70)%w,py=(i*71+t*90)%h;ctx.fillStyle=i%2?'#ffe59b':'#f7f1dc';ctx.fillRect(px,py,6,10);}}
+  }
+}
+function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);}
+function startNumberRecording(giver,recipient,number){
+  if(!recordingPrefs.enabled||recordingSession||!globalThis.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){recordStatus(recordingPrefs.enabled?'Recording unavailable in this browser':'Recording disabled');return;}
+  prepareFilmSound();if(!filmAudio||!recordingAudioDestination){recordStatus('Recording unavailable: audio capture is unsupported');return;}
+  const canvas=document.createElement('canvas'),base=Math.min(recordingPrefs.quality,1080);canvas.width=Math.round(base*16/9);canvas.height=base;
+  const ctx=canvas.getContext('2d');const imageCache=new Map();for(const person of [giver,recipient])if(person.photo){const img=new Image();img.src=person.photo;imageCache.set(person.id,img);}
+  const startedAt=performance.now(),info={giver,recipient,number,eventName:activeEvent.name,imageCache,startedAt};
+  const paint=()=>drawRecordingFrame(ctx,canvas,info,performance.now()-startedAt);paint();const stream=canvas.captureStream(Number(recordingPrefs.fps)||30);if(recordingPrefs.music||recordingPrefs.effects)for(const track of recordingAudioDestination.stream.getAudioTracks())stream.addTrack(track);
+  const mime=recordingMime();let recorder;try{recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:base===480?1100000:base===720?2200000:4500000}:undefined);}catch{recordStatus('Recording unavailable: this browser has no compatible format');stream.getTracks().forEach(track=>track.stop());return;}
+  const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onerror=()=>recordStatus('Recording failed');recorder.onstop=async()=>{
+    cancelAnimationFrame(recordingSession?.raf);stream.getTracks().forEach(track=>track.stop());recordStatus('Processing Video...');const blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'});const createdAt=new Date().toISOString();const extension=blob.type.includes('mp4')?'mp4':'webm';const filename=`ExchangeGift_${safeFilePart(giver.name)}_No${String(number).padStart(2,'0')}_${dateStamp(createdAt)}.${extension}`;const item={id:crypto.randomUUID(),giver:{id:giver.id,name:giver.name,photo:giver.photo||''},recipient:{id:recipient.id,name:recipient.name,photo:recipient.photo||''},number,createdAt,duration:(performance.now()-startedAt)/1000,size:blob.size,mime:blob.type,filename,blob,saved:false};try{await putRecording(item);if(recordingPrefs.autoSave)await saveRecording(item,false);recordStatus('Video Ready');await renderRecordings();}catch(error){recordStatus(error?.name==='QuotaExceededError'?'Saving Failed – device storage is full':'Saving Failed – Retry');}
+  };
+  recordingSession={recorder,raf:0,stream,paint};recorder.start(500);recordStatus('Recording...');const loop=()=>{if(!recordingSession)return;paint();recordingSession.raf=requestAnimationFrame(loop);};loop();
+}
+async function stopNumberRecording(){if(!recordingSession)return;const session=recordingSession;recordingSession=null;cancelAnimationFrame(session.raf);recordStatus('Processing Video...');if(session.recorder.state!=='inactive')session.recorder.stop();}
+async function saveRecording(item,manual=true){
+  recordStatus('Saving Video...');try{if(recordingFolder&&'createWritable'in recordingFolder){const handle=await recordingFolder.getFileHandle(item.filename,{create:true});const writer=await handle.createWritable({keepExistingData:false});await writer.write(item.blob);await writer.close();item.saved=true;await putRecording(item);recordStatus('Video Saved Successfully');return true;}
+    if(navigator.canShare?.({files:[new File([item.blob],item.filename,{type:item.mime})]})){const file=new File([item.blob],item.filename,{type:item.mime});await navigator.share({files:[file],title:item.filename});item.saved=true;await putRecording(item);recordStatus('Video shared or saved');return true;}
+    const url=URL.createObjectURL(item.blob);const a=document.createElement('a');a.href=url;a.download=item.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);recordStatus('Download Started');return false;
+  }catch(error){recordStatus(error?.name==='AbortError'?'Video Ready':'Saving Failed – Retry');return false;}}
+async function renderRecordings(){
+  const host=byId('recordings-list');if(!host)return;let items=[];try{items=await listRecordings();}catch{host.textContent='Local recording storage is unavailable.';return;}host.replaceChildren();let used=0,savedCount=0;for(const item of items){used+=item.size;savedCount+=item.saved?1:0;const row=document.createElement('article');row.className='recording-row';const img=document.createElement('img');img.alt='';img.src=item.giver.photo||'';const info=document.createElement('div');info.textContent=`${item.giver.name} → ${item.recipient.name} · No. ${item.number} · ${new Date(item.createdAt).toLocaleString()} · ${Math.round(item.duration)}s · ${(item.size/1048576).toFixed(1)} MB · ${item.saved?'Saved':'Temporary'}`;const controls=document.createElement('div');controls.className='recording-row-actions';const add=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;controls.append(b);};add('Preview',()=>{if(recordingPreviewUrl)URL.revokeObjectURL(recordingPreviewUrl);recordingPreviewUrl=URL.createObjectURL(item.blob);const v=document.createElement('video');v.className='recording-preview';v.controls=true;v.src=recordingPreviewUrl;host.prepend(v);v.play();});add('Download Video',()=>saveRecording(item));add('Share via WhatsApp',async()=>{const file=new File([item.blob],item.filename,{type:item.mime});if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:item.filename});}catch{}}else{await saveRecording(item);window.open('https://web.whatsapp.com/','_blank','noopener');}});add('Delete Recording',async()=>{if(!confirm(`Delete the temporary recording for ${item.giver.name}?`))return;await deleteRecording(item.id);renderRecordings();});row.append(img,info,controls);host.append(row);}byId('recording-summary').textContent=`${items.length} recordings · ${savedCount} saved · ${items.length-savedCount} temporary · ${(used/1048576).toFixed(1)} MB local storage`;
+}
+async function deleteRecording(id){const db=await recordingDb();return new Promise((resolve,reject)=>{const tx=db.transaction('videos','readwrite');tx.objectStore('videos').delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
 
 function bufferLevels(buffer) {
   let peak = 0;
@@ -999,6 +1076,7 @@ function revealNumberCard(card, number, name) {
     next.disabled = false;
     fitEventName(heading);
     next.focus();
+    window.setTimeout(stopNumberRecording, Math.max(0, Number(recordingPrefs.delay) || 0) * 1000);
   }, numberRevealDuration);
 }
 
@@ -1049,6 +1127,7 @@ function renderNumberDraw(message = '') {
       card.setAttribute('aria-label', `Card ${number}`);
       card.onclick = () => {
         if (!requireValidLicense()) return;
+        startNumberRecording(giver, recipient, number);
         const selected = draw.order.indexOf(giverIndex, draw.turn);
         [draw.order[draw.turn], draw.order[selected]] = [draw.order[selected], draw.order[draw.turn]];
         numbers.push(number);
@@ -1570,6 +1649,15 @@ byId('player-import-file').onchange = async event => {
 };
 byId('game-tab').onclick = () => showSettings(false);
 byId('number-draw-tab').onclick = () => showView('number-draw');
+for (const [id,key,type] of [['recording-enabled','enabled','checkbox'],['recording-auto-save','autoSave','checkbox'],['recording-music','music','checkbox'],['recording-effects','effects','checkbox'],['recording-quality','quality','number'],['recording-fps','fps','number'],['recording-delay','delay','number']]) {
+  const control=byId(id);control.value=recordingPrefs[key];if(type==='checkbox')control.checked=Boolean(recordingPrefs[key]);
+  control.addEventListener('change',()=>{recordingPrefs[key]=type==='checkbox'?control.checked:Number(control.value);try{localStorage.setItem(recordingPrefsKey,JSON.stringify(recordingPrefs));}catch{};});
+}
+byId('recording-folder').onclick=async()=>{if(!window.showDirectoryPicker){recordStatus('Folder selection is unsupported; recordings download to Downloads.');return;}try{recordingFolder=await showDirectoryPicker({mode:'readwrite'});recordStatus('Recording folder selected');}catch(error){recordStatus(error.name==='AbortError'?'Folder selection cancelled':'Folder access failed');}};
+byId('recording-test').onclick=()=>startNumberRecording(players[0]||{id:'test',name:'Test Player'},players[1]||{id:'test2',name:'Test Recipient'},1);
+byId('recording-clear-temp').onclick=async()=>{if(!confirm('Delete all temporary browser recordings? Files already saved to your device will not be deleted.'))return;for(const item of await listRecordings())if(!item.saved)await deleteRecording(item.id);renderRecordings();recordStatus('Temporary recordings cleared');};
+byId('recordings-download-all').onclick=async()=>{recordStatus('ZIP download requires a ZIP library; use individual downloads for now.');};
+renderRecordings();
 byId('number-keep-names').onchange = event => {
   activeEvent.numberKeepNames = event.target.checked;
   persist();

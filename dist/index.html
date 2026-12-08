@@ -10,10 +10,10 @@
 <link rel="icon" href="present-logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="present-logo-180.png" sizes="180x180">
 <link rel="manifest" href="app.webmanifest">
-<link rel="stylesheet" href="style.css?v=audio-master-20261208-1">
+<link rel="stylesheet" href="style.css?v=number-recording-20261208-1">
 <script defer src="xlsx.full.min.js"></script>
 <script defer src="history-pdf.js"></script>
-<script defer src="app.js?v=audio-master-20261208-1"></script>
+<script defer src="app.js?v=number-recording-20261208-1"></script>
 <div class="snow" aria-hidden="true"></div>
 <div class="orientation-notice" role="status">
   <div class="orientation-device" aria-hidden="true"></div>
@@ -70,6 +70,28 @@
       </aside>
       <div id="number-cards" role="group" aria-label="Numbered cards"></div>
     </div>
+    <section class="number-recording-tools" aria-labelledby="number-recordings-title">
+      <h2 id="number-recordings-title">Draw Recordings</h2>
+      <p id="recording-status" class="status" role="status">Ready to Record</p>
+      <details>
+        <summary>Video Recording Settings</summary>
+        <div class="recording-settings">
+          <label><input type="checkbox" id="recording-enabled" checked> Enable automatic video recording</label>
+          <label><input type="checkbox" id="recording-auto-save" checked> Automatically save on this computer</label>
+          <label><input type="checkbox" id="recording-music" checked> Include background music</label>
+          <label><input type="checkbox" id="recording-effects" checked> Include sound effects</label>
+          <label>Video quality <select id="recording-quality"><option value="480">480p Standard</option><option value="720" selected>720p HD</option><option value="1080">1080p Full HD</option></select></label>
+          <label>Frame rate <select id="recording-fps"><option>24</option><option selected>30</option></select></label>
+          <label>End delay (seconds) <input id="recording-delay" type="number" min="0" max="15" value="3"></label>
+          <button id="recording-folder" type="button">Select Recording Folder</button>
+          <button id="recording-test" type="button">Test Video Recording</button>
+          <button id="recording-clear-temp" type="button">Delete All Temporary Recordings</button>
+        </div>
+      </details>
+      <p id="recording-summary" class="status"></p>
+      <div id="recordings-list" class="recordings-list"></div>
+      <button id="recordings-download-all" type="button">Download All Videos as ZIP</button>
+    </section>
   </section>
   <section id="settings" hidden>
     <div class="christmas-decorations" aria-hidden="true">
