@@ -893,6 +893,7 @@ async function runAudioTest(kind) {
   const status = byId('audio-test-status');
   status.textContent = 'Playing and measuring…';
   const sources = [];
+  let sourceLevels;
   stopTestSound = () => {
     for (const source of sources) {
       try { source.stop(); } catch { /* The source already ended. */ }
@@ -906,10 +907,11 @@ async function runAudioTest(kind) {
     }
     const source = filmAudio.createBufferSource();
     source.buffer = buffer;
-    connectNormalizedSource(source, buffer, musicGain);
+    sourceLevels = connectNormalizedSource(source, buffer, musicGain);
     source.start(0, Math.min(5, Math.max(0, buffer.duration - 2)), 2);
     sources.push(source);
   } else {
+    sourceLevels = bufferLevels(photoTransitionSound);
     for (const delay of [0, 0.24, 0.48, 0.72]) {
       const source = filmAudio.createBufferSource();
       source.buffer = photoTransitionSound;
@@ -920,7 +922,7 @@ async function runAudioTest(kind) {
   }
   const levels = await measureOutput(1200);
   if (!levels) return;
-  status.textContent = `${kind === 'music' ? 'Music' : 'Effects'} output: ${decibels(levels.rms).toFixed(1)} dB RMS, ${decibels(levels.peak).toFixed(1)} dB peak.`;
+  status.textContent = `${kind === 'music' ? 'Music' : 'Effects'} source ${decibels(sourceLevels.rms).toFixed(1)} dB RMS / ${decibels(sourceLevels.peak).toFixed(1)} dB peak → output ${decibels(levels.rms).toFixed(1)} dB RMS / ${decibels(levels.peak).toFixed(1)} dB peak.`;
 }
 
 byId('test-music').onclick = () => runAudioTest('music');
