@@ -10,10 +10,10 @@
 <link rel="icon" href="present-logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="present-logo-180.png" sizes="180x180">
 <link rel="manifest" href="app.webmanifest">
-<link rel="stylesheet" href="style.css?v=draw-volume-1">
+<link rel="stylesheet" href="style.css?v=audio-settings-1">
 <script defer src="xlsx.full.min.js"></script>
 <script defer src="history-pdf.js"></script>
-<script defer src="app.js?v=photo-transition-1"></script>
+<script defer src="app.js?v=audio-settings-1"></script>
 <div class="snow" aria-hidden="true"></div>
 <div class="orientation-notice" role="status">
   <div class="orientation-device" aria-hidden="true"></div>
@@ -21,7 +21,7 @@
   <p id="orientation-help">EA Exchange Gift is designed for landscape mode on mobile devices.</p>
   <button id="rotate-landscape" class="primary" type="button">Open in landscape</button>
 </div>
-<header class="top"><div class="brand"><img src="present-logo.svg" alt=""><span>EA Exchange Gift</span></div><nav aria-label="Main navigation"><button id="game-tab" aria-pressed="true"><span class="wide-label">Gift Draw</span><span class="short-label">Draw</span></button><button id="number-draw-tab" aria-label="Number draw" aria-pressed="false"><span class="wide-label">Number draw</span><span class="short-label">Numbers</span></button><button id="settings-tab" aria-pressed="false">Settings</button><button id="admin-tab" aria-pressed="false">Admin</button><div class="fullscreen-entry-controls"><button id="fullscreen-tab"><span class="wide-label">Full screen</span><span class="short-label">Full</span></button><label id="draw-volume-control">Sound volume <input id="draw-volume" type="range" min="0" max="100" value="100"></label></div></nav></header>
+<header class="top"><div class="brand"><img src="present-logo.svg" alt=""><span>EA Exchange Gift</span></div><nav aria-label="Main navigation"><button id="game-tab" aria-pressed="true"><span class="wide-label">Gift Draw</span><span class="short-label">Draw</span></button><button id="number-draw-tab" aria-label="Number draw" aria-pressed="false"><span class="wide-label">Number draw</span><span class="short-label">Numbers</span></button><button id="settings-tab" aria-pressed="false">Settings</button><button id="admin-tab" aria-pressed="false">Admin</button><div class="fullscreen-entry-controls"><button id="fullscreen-tab"><span class="wide-label">Full screen</span><span class="short-label">Full</span></button></div></nav></header>
 <main>
   <section id="game">
     <div id="gift-fullscreen-controls"><button id="exit-fullscreen" aria-label="Exit full screen" title="Exit full screen" hidden>&times;</button></div>
@@ -86,6 +86,13 @@
         <option value="christmas">Christmas</option>
         <option value="event">Event</option>
       </select>
+      <div class="audio-settings" role="group" aria-labelledby="audio-settings-title">
+        <strong id="audio-settings-title">Audio</strong>
+        <label for="music-volume">Background music <span id="music-volume-value">100%</span></label>
+        <input id="music-volume" type="range" min="0" max="100" value="100">
+        <label for="effects-volume">Sound effects <span id="effects-volume-value">100%</span></label>
+        <input id="effects-volume" type="range" min="0" max="100" value="100">
+      </div>
     </div>
     <div class="panel" id="players-panel"><div class="section-head"><h2>Players <span id="player-count"></span></h2><div class="section-actions"><button id="download-player-template">Download template</button><button id="import-players">Import Excel</button><button class="primary" id="add">Add player</button></div><input id="player-import-file" type="file" accept=".xlsx,.xls,.xlsb,.ods,.csv" hidden></div><p id="import-status" class="import-status" role="status">Download the template, enter player names, then import it here.</p><div class="scroll-list-wrap"><div id="players"></div><span id="players-scroll-indicator" class="scroll-indicator" hidden>Scroll list ↕</span></div></div>
     <div class="panel" id="families-panel"><div class="section-head"><h2>Family groups</h2><button class="primary compact-action" id="add-family" aria-label="Add family group">+ Group</button></div><div class="scroll-list-wrap"><div id="families"></div><span id="families-scroll-indicator" class="scroll-indicator" hidden>Scroll list ↕</span></div></div>

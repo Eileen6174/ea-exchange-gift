@@ -2,6 +2,7 @@
 
 const byId = id => document.getElementById(id);
 const storageKey = 'gift-circle-v1';
+const audioStorageKey = 'ea-exchange-gift-audio-v1';
 const licenseStorageKey = 'ea-exchange-gift-license-v1';
 const requiredLicenseKey = 'Eileen6174';
 const numberRevealDuration = 5000;
@@ -15,6 +16,7 @@ let players = [];
 let round = null;
 let families = [];
 let saved;
+let audioSettings = { music: 100, effects: 100 };
 let licenseState = null;
 let cloudReady = false;
 let cloudSaveTimer = 0;
@@ -23,6 +25,11 @@ let localRevision = 0;
 let cloudLoadRequest = 0;
 try {
   saved = JSON.parse(localStorage.getItem(storageKey));
+  const storedAudio = JSON.parse(localStorage.getItem(audioStorageKey));
+  if (storedAudio) audioSettings = {
+    music: Math.max(0, Math.min(100, Number(storedAudio.music) || 0)),
+    effects: Math.max(0, Math.min(100, Number(storedAudio.effects) || 0))
+  };
   licenseState = JSON.parse(localStorage.getItem(licenseStorageKey));
 } catch {
   byId('storage-status').textContent = 'Saved data could not be loaded.';
@@ -580,9 +587,6 @@ function showFullScreen(active) {
   document.body.classList.toggle('number-fullscreen', numberMode);
   byId('exit-fullscreen').hidden = !active || numberMode;
   byId('number-exit-fullscreen').hidden = !numberMode;
-  const volumeControl = byId('draw-volume-control');
-  if (active) byId(numberMode ? 'number-exit-fullscreen' : 'exit-fullscreen').before(volumeControl);
-  else byId('fullscreen-tab').after(volumeControl);
   if (!active) {
     try {
       screen.orientation?.unlock?.();
@@ -617,19 +621,43 @@ function showAdmin() {
 }
 
 let filmAudio;
-let drawGain;
+let musicGain;
+let effectsGain;
+let audioLimiter;
 let photoTransitionSound;
 let revealSoundBuffer;
 const revealAudio = new Audio('recipient-reveal-whatsapp-remastered.mp3');
 revealAudio.loop = true;
 revealAudio.preload = 'auto';
-const drawVolume = byId('draw-volume');
-drawVolume.addEventListener('input', () => {
-  const volume = drawVolume.valueAsNumber / 100;
-  revealAudio.volume = volume;
-  revealAudio.muted = volume === 0;
-  if (drawGain) drawGain.gain.value = volume;
-});
+const musicVolume = byId('music-volume');
+const effectsVolume = byId('effects-volume');
+// The source music is quiet and the generated transition peaks at roughly -10 dBFS.
+// Boost before a brick-wall-style compressor so both remain audible without clipping.
+const MUSIC_BOOST = 1.8;
+const EFFECTS_BOOST = 3.0;
+
+function applyAudioSettings(save = false) {
+  audioSettings.music = musicVolume.valueAsNumber;
+  audioSettings.effects = effectsVolume.valueAsNumber;
+  byId('music-volume-value').textContent = `${audioSettings.music}%`;
+  byId('effects-volume-value').textContent = `${audioSettings.effects}%`;
+  const musicLevel = audioSettings.music / 100;
+  const effectsLevel = audioSettings.effects / 100;
+  revealAudio.volume = musicLevel;
+  revealAudio.muted = musicLevel === 0;
+  if (musicGain) musicGain.gain.value = musicLevel * MUSIC_BOOST;
+  if (effectsGain) effectsGain.gain.value = effectsLevel * EFFECTS_BOOST;
+  if (save) {
+    try { localStorage.setItem(audioStorageKey, JSON.stringify(audioSettings)); }
+    catch { byId('storage-status').textContent = 'Audio settings could not be saved on this device.'; }
+  }
+}
+
+musicVolume.value = audioSettings.music;
+effectsVolume.value = audioSettings.effects;
+musicVolume.addEventListener('input', () => applyAudioSettings(true));
+effectsVolume.addEventListener('input', () => applyAudioSettings(true));
+applyAudioSettings();
 let stopRevealSound = () => {};
 
 function prepareFilmSound() {
@@ -637,10 +665,19 @@ function prepareFilmSound() {
   if (!AudioContext) return;
   try {
     filmAudio ??= new AudioContext();
-    if (!drawGain) {
-      drawGain = filmAudio.createGain();
-      drawGain.gain.value = drawVolume.valueAsNumber / 100;
-      drawGain.connect(filmAudio.destination);
+    if (!audioLimiter) {
+      musicGain = filmAudio.createGain();
+      effectsGain = filmAudio.createGain();
+      audioLimiter = filmAudio.createDynamicsCompressor();
+      audioLimiter.threshold.value = -3;
+      audioLimiter.knee.value = 0;
+      audioLimiter.ratio.value = 20;
+      audioLimiter.attack.value = 0.003;
+      audioLimiter.release.value = 0.12;
+      musicGain.connect(audioLimiter);
+      effectsGain.connect(audioLimiter);
+      audioLimiter.connect(filmAudio.destination);
+      applyAudioSettings();
     }
     if (!photoTransitionSound) {
       const sampleRate = filmAudio.sampleRate;
@@ -667,13 +704,13 @@ function prepareFilmSound() {
 }
 
 function playPhotoTransition(remainingMs, progress, frame) {
-  if (document.hidden || filmAudio?.state !== 'running' || !photoTransitionSound || !drawGain) return;
+  if (document.hidden || filmAudio?.state !== 'running' || !photoTransitionSound || !effectsGain) return;
   const playbackRate = 1.08 - progress * 0.22 + Math.sin(frame * 2.4) * 0.035;
   if (remainingMs < photoTransitionSound.duration * 1000 / playbackRate) return;
   const source = filmAudio.createBufferSource();
   source.buffer = photoTransitionSound;
   source.playbackRate.value = playbackRate;
-  source.connect(drawGain);
+  source.connect(effectsGain);
   source.start();
 }
 
@@ -718,7 +755,7 @@ async function playRevealSound(bufferPromise) {
   };
   playButton.onclick = playWithBrowser;
 
-  if (filmAudio?.state === 'running' && drawGain) {
+  if (filmAudio?.state === 'running' && musicGain) {
     const buffer = await bufferPromise;
     if (stopped) return;
     if (buffer && filmAudio.state === 'running') {
@@ -726,7 +763,7 @@ async function playRevealSound(bufferPromise) {
         const nextSource = filmAudio.createBufferSource();
         nextSource.buffer = buffer;
         nextSource.loop = true;
-        nextSource.connect(drawGain);
+        nextSource.connect(musicGain);
         nextSource.start();
         source = nextSource;
         return;
