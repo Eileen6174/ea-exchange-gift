@@ -284,9 +284,21 @@ async function saveCloudPhoto(player) {
 }
 
 async function hydrateCloudPhotos(state) {
-  const response = await cloudPhotoRequest('?select=player_id,photo');
-  if (!response.ok) throw new Error(`Photo load failed (${response.status}).`);
-  const savedPhotos = new Map((await response.json()).map(row => [row.player_id, row.photo]));
+  const cloudPlayers = (state.events ?? []).flatMap(event => event.players ?? []);
+  const savedPhotos = new Map();
+  // Loading every base64 photo in one PostgREST response can exceed the server response
+  // limit once high-resolution images exist. Fetch small batches by player instead.
+  for (let start = 0; start < cloudPlayers.length; start += 4) {
+    const batch = cloudPlayers.slice(start, start + 4);
+    await Promise.all(batch.map(async player => {
+      const response = await cloudPhotoRequest(
+        `?player_id=eq.${encodeURIComponent(player.id)}&select=photo&limit=1`
+      );
+      if (!response.ok) return;
+      const rows = await response.json();
+      if (rows[0]?.photo) savedPhotos.set(player.id, rows[0].photo);
+    }));
+  }
   const devicePhotos = new Map(events.flatMap(event => event.players ?? [])
     .filter(player => player.photo).map(player => [player.id, player.photo]));
   const legacyPhotos = [];
@@ -1407,7 +1419,9 @@ byId('player-photo').onchange = async event => {
       context.imageSmoothingQuality = 'high';
       context.drawImage(image, (image.naturalWidth - size) / 2,
         (image.naturalHeight - size) / 2, size, size, 0, 0, canvas.width, canvas.height);
-      photo = canvas.toDataURL('image/png');
+      // High-quality WebP keeps the 2048px working resolution while avoiding the very
+      // large base64 PNG payloads that can make Supabase photo hydration fail.
+      photo = canvas.toDataURL('image/webp', 0.96);
       updatePhoto();
       byId('editor-status').textContent = round || activeEvent.numberRound ? 'Saving player changes will clear any current draws.' : '';
     } finally {
