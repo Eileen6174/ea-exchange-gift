@@ -203,7 +203,7 @@ select{width:100%;font:inherit;color:#fff8e8;background:#154936;border:1px solid
 .family-row .player-info{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .group-action{flex:0 0 auto;padding:4px 7px;font-size:.68rem;border-radius:7px}
 #families-panel h2{font-size:.9rem}
-.scroll-list-wrap{position:relative;min-height:0}
+.scroll-list-wrap{position:relative;min-height:0;overflow:hidden}
 .scroll-indicator{
   position:absolute;
   right:6px;
@@ -222,10 +222,12 @@ select{width:100%;font:inherit;color:#fff8e8;background:#154936;border:1px solid
 #draw-history:has(+.scroll-indicator:not([hidden])),
 #players:has(+.scroll-indicator:not([hidden])){padding-bottom:36px}
 #players,#families,#draw-history{
+  width:100%;
   overscroll-behavior:contain;
   -webkit-overflow-scrolling:touch;
   touch-action:pan-y pinch-zoom;
   scrollbar-gutter:stable;
+  scroll-padding-bottom:36px;
 }
 .import-status{min-height:1.4em;margin-top:8px;color:var(--muted);font-size:.9rem}
 .history-entry{border-top:1px solid var(--line);padding:3px 0}
@@ -311,15 +313,6 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   accent-color:#ffdc8b;
   cursor:pointer;
 }
-.audio-settings{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
-.audio-settings strong{grid-column:1/-1}
-.audio-settings label{display:flex;justify-content:space-between;gap:12px;grid-column:1/-1;font-size:.88rem}
-.audio-settings input[type=range]{grid-column:1/-1;width:100%;height:22px;margin:0;padding:0;
-  accent-color:#ffdc8b;
-  cursor:pointer;
-}
-.audio-settings .audio-test{grid-column:1/-1;justify-self:start;padding:5px 9px;font-size:.78rem}
-.audio-settings #audio-test-status{grid-column:1/-1;min-height:1.2em;margin:0;font-size:.76rem}
 .fullscreen-entry-controls{
   display:flex;
   align-items:center;
@@ -541,12 +534,13 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   #settings h1{font-size:clamp(1.9rem,3.5vw,3rem)}
   #settings .intro p{margin-top:5px}
   #settings .event-panel{grid-column:1;grid-row:2;margin:0;align-content:start}
-  #settings #players-panel{grid-column:2;grid-row:2/5;margin:0;min-height:0;overflow:hidden}
-  #settings #families-panel{grid-column:1;grid-row:3;margin:0;min-width:0;min-height:0;overflow:hidden}
+  #settings #players-panel{grid-column:2;grid-row:2/5;margin:0;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+  #settings #families-panel{grid-column:1;grid-row:3;margin:0;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column}
   #settings #history-panel{grid-column:1;grid-row:4;margin:0;min-width:0;min-height:0;overflow:hidden}
   #settings #draw-history{max-height:260px;overflow:auto}
-  #settings #players{min-height:80px;max-height:calc(100dvh - 245px);overflow-y:auto}
-  #settings #families{min-height:42px;max-height:220px;overflow-y:auto}
+  #settings #players-panel .scroll-list-wrap{flex:1}
+  #settings #players{height:100%;min-height:80px;max-height:calc(100dvh - 245px);overflow-y:scroll}
+  #settings #families{min-height:42px;max-height:220px;overflow-y:scroll}
   #settings .player{padding:8px 0}
   #settings .player:first-child{margin-top:7px}
   :root[data-theme="event"] #settings .intro,
@@ -791,8 +785,9 @@ body:not(.game-fullscreen) #game .person strong{
   body:not(.game-fullscreen) #game .person{height:clamp(176px,49dvh,230px);gap:4px;padding:7px 6px}
   #settings .event-panel,#settings #players-panel{margin-top:7px;overflow:visible}
   #settings #families-panel,#settings #history-panel{margin-top:7px;min-width:0;overflow:hidden}
-  #settings #players{min-height:100px;max-height:190px;overflow-y:auto}
-  #settings #families,#settings #draw-history{min-height:70px;max-height:150px;overflow-y:auto}
+  #settings #players{height:auto;min-height:100px;max-height:190px;overflow-y:scroll}
+  #settings #families{min-height:70px;max-height:150px;overflow-y:scroll}
+  #settings #draw-history{min-height:70px;max-height:150px;overflow-y:auto}
 }
 
 /* Fit the Safari visual-rotation fallback inside a portrait phone viewport. */

@@ -28,8 +28,8 @@ try {
   const storedAudio = JSON.parse(localStorage.getItem(audioStorageKey));
   if (storedAudio) audioSettings = {
     master: Math.max(0, Math.min(100, Number(storedAudio.master ?? 100))),
-    music: Math.max(0, Math.min(300, Number(storedAudio.music) || 0)),
-    effects: Math.max(0, Math.min(300, Number(storedAudio.effects) || 0))
+    music: 100,
+    effects: 100
   };
   licenseState = JSON.parse(localStorage.getItem(licenseStorageKey));
 } catch {
@@ -641,14 +641,8 @@ const revealSoundUrl = 'recipient-reveal-whatsapp-remastered.mp3?v=master-202612
 const revealAudio = new Audio(revealSoundUrl);
 revealAudio.loop = true;
 revealAudio.preload = 'auto';
-const musicVolume = byId('music-volume');
-const effectsVolume = byId('effects-volume');
 const drawVolume = byId('draw-volume');
 function applyAudioSettings(save = false) {
-  audioSettings.music = musicVolume.valueAsNumber;
-  audioSettings.effects = effectsVolume.valueAsNumber;
-  byId('music-volume-value').textContent = `${audioSettings.music}%`;
-  byId('effects-volume-value').textContent = `${audioSettings.effects}%`;
   const masterLevel = audioSettings.master / 100;
   const musicLevel = masterLevel * audioSettings.music / 100;
   const effectsLevel = masterLevel * audioSettings.effects / 100;
@@ -664,11 +658,7 @@ function applyAudioSettings(save = false) {
   }
 }
 
-musicVolume.value = audioSettings.music;
-effectsVolume.value = audioSettings.effects;
 drawVolume.value = audioSettings.master;
-musicVolume.addEventListener('input', () => applyAudioSettings(true));
-effectsVolume.addEventListener('input', () => applyAudioSettings(true));
 drawVolume.addEventListener('input', () => {
   audioSettings.master = drawVolume.valueAsNumber;
   applyAudioSettings(true);
@@ -900,9 +890,6 @@ async function runAudioTest(kind) {
   if (!levels) return;
   status.textContent = `${kind === 'music' ? 'Music' : 'Effects'} source ${decibels(sourceLevels.rms).toFixed(1)} dB RMS / ${decibels(sourceLevels.peak).toFixed(1)} dB peak → output ${decibels(levels.rms).toFixed(1)} dB RMS / ${decibels(levels.peak).toFixed(1)} dB peak.`;
 }
-
-byId('test-music').onclick = () => runAudioTest('music');
-byId('test-effects').onclick = () => runAudioTest('effects');
 
 function spin() {
   const giver = players[round.order[round.turn]];
