@@ -486,7 +486,7 @@ function createDraw(first) {
 
 const blockedDrawMessage = 'These exclusions prevent a draw where each recipient can give next. Update the exclusions in Settings and try again.';
 
-function recordDrawHistory(draw) {
+function recordDrawHistory(draw, drawType = 'gift') {
   if (!draw || draw.historyRecorded || draw.turn !== players.length) return;
   const order = draw.order ?? players.map((_, index) => index);
   const pairings = order.map(index => ({
@@ -496,7 +496,12 @@ function recordDrawHistory(draw) {
     recipient: players[draw.assignments[index]]?.name ?? 'Unknown player'
   }));
   activeEvent.history ??= [];
-  activeEvent.history.push({ id: newId(), completedAt: new Date().toISOString(), pairings });
+  activeEvent.history.push({
+    id: newId(),
+    completedAt: new Date().toISOString(),
+    drawType,
+    pairings
+  });
   draw.historyRecorded = true;
   persist();
 }
@@ -507,7 +512,7 @@ function renderGame() {
   const total = players.length;
   const count = round?.revealed ?? 0;
   const completed = Boolean(round && round.turn === total);
-  if (completed) recordDrawHistory(round);
+  if (completed) recordDrawHistory(round, 'gift');
   const turn = completed ? total - 1 : round?.turn;
   const giverIndex = round?.order?.[turn] ?? turn;
   const giver = round && players[giverIndex];
@@ -1198,12 +1203,17 @@ function renderSettings() {
     const entry = document.createElement('div');
     entry.className = 'history-entry';
     const completed = new Date(draw.completedAt);
-    const date = Number.isNaN(completed.getTime()) ? 'Completed draw' :
-      completed.toLocaleDateString(undefined, { dateStyle: 'long' });
+    const validDate = !Number.isNaN(completed.getTime());
+    const date = validDate
+      ? `${completed.getDate()}/${completed.getMonth() + 1}/${completed.getFullYear()}`
+      : 'Unknown date';
+    const eventPrefix = activeEvent.name.trim().split(/\s+/)[0] || 'Event';
+    const drawName = draw.drawType === 'number' ? 'Number Draw' : 'Gift Draw';
+    const historyName = `${eventPrefix} ${drawName} (${date})`;
     const button = document.createElement('button');
     button.className = 'history-date';
-    button.textContent = date;
-    button.onclick = () => openHistoryDialog(draw, date);
+    button.textContent = historyName;
+    button.onclick = () => openHistoryDialog(draw, historyName);
     entry.append(button);
     return entry;
   });
@@ -1606,7 +1616,7 @@ byId('number-action').onclick = () => {
   } else if (draw.revealed > draw.turn) {
     draw.turn++;
     delete activeEvent.numberFirstPlayerId;
-    if (draw.turn === players.length) recordDrawHistory(draw);
+    if (draw.turn === players.length) recordDrawHistory(draw, 'number');
     else persist();
   }
   renderNumberDraw();

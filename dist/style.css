@@ -228,9 +228,13 @@ select{width:100%;font:inherit;color:#fff8e8;background:#154936;border:1px solid
   scrollbar-gutter:stable;
 }
 .import-status{min-height:1.4em;margin-top:8px;color:var(--muted);font-size:.9rem}
-.history-entry{border-top:1px solid var(--line);padding:8px 0}
-.history-entry:first-child{margin-top:10px}
-.history-date{width:100%;text-align:left;color:var(--accent)}
+.history-entry{border-top:1px solid var(--line);padding:3px 0}
+.history-entry:first-child{margin-top:5px}
+.history-date{width:100%;padding:4px 7px;text-align:left;color:var(--accent);font-size:.72rem;line-height:1.15}
+#families .family-row{min-height:0;padding:3px 0;gap:4px;flex-wrap:nowrap}
+#families .player-info{min-width:0;font-size:.72rem;line-height:1.15}
+#families .player-info strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#families .group-action{padding:3px 6px;font-size:.68rem}
 #history-dialog{width:min(560px,calc(100% - 24px))}
 #history-dialog-title{padding-right:38px}
 #history-event-name{margin:5px 0 18px;color:var(--muted)}
