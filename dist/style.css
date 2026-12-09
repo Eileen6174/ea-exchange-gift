@@ -987,3 +987,41 @@ body:not(.game-fullscreen) #game .person strong{
   .game-fullscreen #fullscreen-start{padding:3px 7px;font-size:.62rem}
   .game-fullscreen #exit-fullscreen{min-width:38px;min-height:38px;padding:4px 7px;font-size:.62rem}
 }
+
+/* Final family-list overrides: no ancestor may clip the scrollable last row. */
+#settings #families-panel{
+  overflow:visible;
+}
+#settings #families-panel .scroll-list-wrap{
+  display:block;
+  flex:none;
+  width:100%;
+  height:clamp(120px,28dvh,240px);
+  min-height:120px;
+  overflow:visible;
+}
+#settings #families-panel #families{
+  display:block;
+  width:100%;
+  height:100%;
+  min-height:0;
+  max-height:none;
+  padding-bottom:0;
+  overflow-x:hidden;
+  overflow-y:scroll;
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-y;
+}
+#settings #families-panel #families::after{
+  content:"";
+  display:block;
+  width:100%;
+  height:56px;
+  flex:none;
+}
+@media(orientation:landscape) and (max-height:600px) and (max-width:1000px){
+  #settings #families-panel .scroll-list-wrap{
+    height:170px;
+    min-height:170px;
+  }
+}
