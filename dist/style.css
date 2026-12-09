@@ -293,7 +293,7 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
 .game-fullscreen .person{padding-block:clamp(12px,4vh,40px);font-size:clamp(1rem,3vw,2rem)}
 .game-fullscreen .stage[role=button]:not([aria-disabled=true]){cursor:pointer}
 .game-fullscreen .stage[role=button]:not([aria-disabled=true]):hover .person{border-color:var(--accent)}
-#draw-volume-control{
+#draw-volume-control,#desktop-audio-boost-control{
   display:inline-flex;
   flex-direction:row;
   align-items:center;
@@ -305,6 +305,15 @@ fieldset label{padding:4px 0;overflow-wrap:anywhere}
   color:#fff;
   font-size:.8rem;
   white-space:nowrap;
+}
+#desktop-audio-boost-control[hidden]{display:none}
+#desktop-audio-boost{
+  width:auto;
+  min-width:62px;
+  margin:0;
+  padding:4px 22px 4px 7px;
+  border-radius:6px;
+  font-size:.75rem;
 }
 #draw-volume{
   width:clamp(58px,13vw,100px);

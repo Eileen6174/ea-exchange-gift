@@ -17,7 +17,7 @@ let players = [];
 let round = null;
 let families = [];
 let saved;
-let audioSettings = { master: 100, music: 100, effects: 100 };
+let audioSettings = { master: 100, music: 100, effects: 100, desktopBoost: 200 };
 let licenseState = null;
 let cloudReady = false;
 let cloudSaveTimer = 0;
@@ -28,11 +28,15 @@ const deletedEventIds = new Set();
 try {
   saved = JSON.parse(localStorage.getItem(storageKey));
   const storedAudio = JSON.parse(localStorage.getItem(audioStorageKey));
-  if (storedAudio) audioSettings = {
-    master: Math.max(0, Math.min(100, Number(storedAudio.master ?? 100))),
-    music: 100,
-    effects: 100
-  };
+  if (storedAudio) {
+    const storedDesktopBoost = Number(storedAudio.desktopBoost ?? 200);
+    audioSettings = {
+      master: Math.max(0, Math.min(100, Number(storedAudio.master ?? 100))),
+      music: 100,
+      effects: 100,
+      desktopBoost: [100, 150, 200, 250, 300].includes(storedDesktopBoost) ? storedDesktopBoost : 200
+    };
+  }
   licenseState = JSON.parse(localStorage.getItem(licenseStorageKey));
 } catch {
   byId('storage-status').textContent = 'Saved data could not be loaded.';
@@ -615,8 +619,9 @@ function showFullScreen(active) {
   byId('exit-fullscreen').hidden = !active || numberMode;
   byId('number-exit-fullscreen').hidden = !numberMode;
   const volumeControl = byId('draw-volume-control');
-  if (active) byId(numberMode ? 'number-exit-fullscreen' : 'exit-fullscreen').before(volumeControl);
-  else byId('fullscreen-tab').after(volumeControl);
+  const boostControl = byId('desktop-audio-boost-control');
+  if (active) byId(numberMode ? 'number-exit-fullscreen' : 'exit-fullscreen').before(volumeControl, boostControl);
+  else byId('fullscreen-tab').after(volumeControl, boostControl);
   if (!active) {
     try {
       screen.orientation?.unlock?.();
@@ -654,6 +659,8 @@ let filmAudio;
 let musicGain;
 let effectsGain;
 let audioLimiter;
+let desktopOutputGain;
+let desktopPeakLimiter;
 let outputAnalyser;
 let revealMediaSource;
 let photoTransitionSound;
@@ -663,22 +670,23 @@ const revealAudio = new Audio(revealSoundUrl);
 revealAudio.loop = true;
 revealAudio.preload = 'auto';
 const drawVolume = byId('draw-volume');
+const desktopAudioBoost = byId('desktop-audio-boost');
 const mobileAudioDevice = navigator.userAgentData?.mobile === true ||
   /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-// Desktop speakers commonly have substantially less output than phones. Boost only
-// desktop-class browsers before the existing compressor; mobile remains exactly 1x.
-const platformAudioGain = mobileAudioDevice ? 1 : 2;
+byId('desktop-audio-boost-control').hidden = mobileAudioDevice;
 function applyAudioSettings(save = false) {
   const masterLevel = audioSettings.master / 100;
-  const musicLevel = masterLevel * audioSettings.music / 100 * platformAudioGain;
-  const effectsLevel = masterLevel * audioSettings.effects / 100 * platformAudioGain;
+  const musicLevel = masterLevel * audioSettings.music / 100;
+  const effectsLevel = masterLevel * audioSettings.effects / 100;
+  const outputBoost = mobileAudioDevice ? 1 : audioSettings.desktopBoost / 100;
   // Web Audio gain is linear: 100% is unity and 300% is genuinely 3x (+9.54 dB).
   // The media-element value is only used by the no-Web-Audio fallback, where browsers cap it at 1.
   revealAudio.volume = revealMediaSource ? 1 : Math.min(1, musicLevel);
   revealAudio.muted = musicLevel === 0;
   if (musicGain) musicGain.gain.value = musicLevel;
   if (effectsGain) effectsGain.gain.value = effectsLevel;
+  if (desktopOutputGain) desktopOutputGain.gain.value = outputBoost;
   if (save) {
     try { localStorage.setItem(audioStorageKey, JSON.stringify(audioSettings)); }
     catch { byId('storage-status').textContent = 'Audio settings could not be saved on this device.'; }
@@ -686,8 +694,13 @@ function applyAudioSettings(save = false) {
 }
 
 drawVolume.value = audioSettings.master;
+desktopAudioBoost.value = audioSettings.desktopBoost;
 drawVolume.addEventListener('input', () => {
   audioSettings.master = drawVolume.valueAsNumber;
+  applyAudioSettings(true);
+});
+desktopAudioBoost.addEventListener('change', () => {
+  audioSettings.desktopBoost = Number(desktopAudioBoost.value);
   applyAudioSettings(true);
 });
 applyAudioSettings();
@@ -702,6 +715,8 @@ function prepareFilmSound() {
       musicGain = filmAudio.createGain();
       effectsGain = filmAudio.createGain();
       audioLimiter = filmAudio.createDynamicsCompressor();
+      desktopOutputGain = filmAudio.createGain();
+      desktopPeakLimiter = filmAudio.createDynamicsCompressor();
       outputAnalyser = filmAudio.createAnalyser();
       // Web Audio's compressor is not a look-ahead brick wall. A conservative threshold
       // leaves enough attack margin to keep boosted playback below digital full scale.
@@ -710,10 +725,19 @@ function prepareFilmSound() {
       audioLimiter.ratio.value = 20;
       audioLimiter.attack.value = 0.001;
       audioLimiter.release.value = 0.08;
+      // Amplification happens after the original compressor so it produces a real
+      // audible increase. A fast second limiter catches only boosted output peaks.
+      desktopPeakLimiter.threshold.value = -1;
+      desktopPeakLimiter.knee.value = 0;
+      desktopPeakLimiter.ratio.value = 20;
+      desktopPeakLimiter.attack.value = 0.0005;
+      desktopPeakLimiter.release.value = 0.06;
       outputAnalyser.fftSize = 2048;
       musicGain.connect(audioLimiter);
       effectsGain.connect(audioLimiter);
-      audioLimiter.connect(outputAnalyser);
+      audioLimiter.connect(desktopOutputGain);
+      desktopOutputGain.connect(desktopPeakLimiter);
+      desktopPeakLimiter.connect(outputAnalyser);
       outputAnalyser.connect(filmAudio.destination);
       applyAudioSettings();
     }
