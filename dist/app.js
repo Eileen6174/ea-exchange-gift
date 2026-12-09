@@ -1554,9 +1554,23 @@ byId('player-import-file').onchange = async event => {
       status.textContent = 'Import cancelled.';
       return;
     }
+    const groups = familyGroups();
+    let createdGroups = 0;
+    for (const player of imported) {
+      const key = familyKey(player.family);
+      if (!key) continue;
+      if (groups.has(key)) {
+        player.family = groups.get(key);
+      } else {
+        groups.set(key, player.family);
+        createdGroups++;
+      }
+    }
+    families = [...groups.values()];
     players.push(...imported);
     saveRoster();
     status.textContent = `${imported.length} player${imported.length === 1 ? '' : 's'} imported from ${file.name}.` +
+      (createdGroups ? ` ${createdGroups} family group${createdGroups === 1 ? '' : 's'} created.` : '') +
       (duplicates ? ` ${duplicates} duplicate${duplicates === 1 ? '' : 's'} skipped.` : '');
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : 'The spreadsheet could not be imported.';
