@@ -10,6 +10,7 @@ const supabaseUrl = 'https://lewlfqhluojuocnmzvxv.supabase.co';
 const supabasePublishableKey = 'sb_publishable_5sMrFpopbLtmzveU3GEJCw_066W8Iyb';
 const cloudStateUrl = `${supabaseUrl}/rest/v1/app_state`;
 const cloudPhotosUrl = `${supabaseUrl}/rest/v1/player_photos`;
+const cloudMergeStateUrl = `${supabaseUrl}/rest/v1/rpc/merge_app_state`;
 let events = [];
 let activeEvent;
 let players = [];
@@ -23,6 +24,7 @@ let cloudSaveTimer = 0;
 let lastCloudState = '';
 let localRevision = 0;
 let cloudLoadRequest = 0;
+const deletedEventIds = new Set();
 try {
   saved = JSON.parse(localStorage.getItem(storageKey));
   const storedAudio = JSON.parse(localStorage.getItem(audioStorageKey));
@@ -242,13 +244,20 @@ async function saveCloudState(state = stateSnapshot()) {
   const serialized = JSON.stringify(cloudState);
   if (serialized === lastCloudState) return true;
   try {
-    const response = await cloudRequest('', {
+    const response = await fetch(cloudMergeStateUrl, {
       method: 'POST',
-      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify({ id: 'global', data: cloudState, updated_at: new Date().toISOString() })
+      headers: {
+        apikey: supabasePublishableKey,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        p_data: cloudState,
+        p_deleted_event_ids: [...deletedEventIds]
+      })
     });
     if (!response.ok) throw new Error(`Online save failed (${response.status}).`);
     lastCloudState = serialized;
+    deletedEventIds.clear();
     byId('storage-status').textContent = '';
     return true;
   } catch {
@@ -1754,6 +1763,7 @@ byId('delete-event').onclick = () => {
   const details = playerCount ? ` It contains ${playerCount} player${playerCount === 1 ? '' : 's'}.` : '';
   if (!confirm(`Delete event ${activeEvent.name}?${details} This cannot be undone.`)) return;
   const index = events.indexOf(activeEvent);
+  deletedEventIds.add(activeEvent.id);
   events.splice(index, 1);
   openEvent(events[Math.min(index, events.length - 1)]);
   persist();
