@@ -657,6 +657,7 @@ function showAdmin() {
 
 let filmAudio;
 let musicGain;
+let revealSongGain;
 let effectsGain;
 let audioLimiter;
 let desktopCalibrationGain;
@@ -758,6 +759,7 @@ function debugAudioPlayback(activeSource, delay = 60) {
     device: mobileAudioDevice ? 'mobile' : 'desktop',
     selectedBoostPercent: mobileAudioDevice ? 100 : audioSettings.desktopBoost,
     actualGain: desktopOutputGain?.gain.value ?? 1,
+    revealSongNormalizationGain: revealSongGain?.gain.value ?? 1,
     contextState: filmAudio?.state ?? 'unavailable',
     activeSource
   });
@@ -775,6 +777,7 @@ function prepareFilmSound() {
     filmAudio ??= new AudioContext();
     if (!audioLimiter) {
       musicGain = filmAudio.createGain();
+      revealSongGain = filmAudio.createGain();
       effectsGain = filmAudio.createGain();
       audioLimiter = filmAudio.createDynamicsCompressor();
       desktopCalibrationGain = filmAudio.createGain();
@@ -793,6 +796,10 @@ function prepareFilmSound() {
       // Match the former compressor's 100% perceived level without putting that
       // compressor back in front of the adjustable desktop boost.
       desktopCalibrationGain.gain.value = 1.28;
+      // The reveal MP3 has a high crest factor and low average level. Normalize only
+      // this song on desktop; mobile remains at its existing unity gain.
+      revealSongGain.gain.value = mobileAudioDevice ? 1 : 2;
+      revealSongGain.connect(musicGain);
       // A fast limiter catches boosted desktop peaks; mobile keeps its original compressor.
       desktopPeakLimiter.threshold.value = -1;
       desktopPeakLimiter.knee.value = 0;
@@ -935,7 +942,7 @@ async function playRevealSound(bufferPromise) {
       prepareFilmSound();
       if (filmAudio && musicGain && !revealMediaSource) {
         revealMediaSource = filmAudio.createMediaElementSource(revealAudio);
-        revealMediaSource.connect(musicGain);
+        revealMediaSource.connect(revealSongGain);
         revealAudio.volume = 1;
       }
       await revealAudio.play();
@@ -957,7 +964,7 @@ async function playRevealSound(bufferPromise) {
         const nextSource = filmAudio.createBufferSource();
         nextSource.buffer = buffer;
         nextSource.loop = true;
-        connectSource(nextSource, buffer, musicGain);
+        connectSource(nextSource, buffer, revealSongGain);
         nextSource.start();
         source = nextSource;
         debugAudioPlayback('AudioBufferSourceNode reveal loop', 250);
