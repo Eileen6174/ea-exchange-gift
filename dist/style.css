@@ -683,7 +683,6 @@ body:not(.game-fullscreen) #game .person .portrait{
   height:100%;
   min-height:0;
   max-width:100%;
-  max-height:var(--photo-source-size,100%);
   aspect-ratio:3 / 4;
   border-radius:16px;
 }
@@ -756,7 +755,6 @@ body:not(.game-fullscreen) #game .person strong{
   height:100%;
   min-height:0;
   max-width:100%;
-  max-height:var(--photo-source-size,100%);
   aspect-ratio:3 / 4;
   border-radius:16px;
   font-size:clamp(3rem,10vw,8rem);

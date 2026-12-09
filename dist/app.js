@@ -463,15 +463,10 @@ function findOrder(group, first) {
 
 function portrait(element, player, fallback = '?') {
   element.replaceChildren();
-  element.style.removeProperty('--photo-source-size');
   if (player?.photo) {
     const image = document.createElement('img');
     image.src = player.photo;
     image.alt = '';
-    image.onload = () => {
-      const sourceSize = Math.min(image.naturalWidth, image.naturalHeight) / window.devicePixelRatio;
-      element.style.setProperty('--photo-source-size', `${sourceSize}px`);
-    };
     element.append(image);
   } else {
     element.textContent = player ? player.name.split(/\s+/).slice(0, 2)
