@@ -1217,7 +1217,8 @@ function renderSettings() {
 function updateScrollIndicator(listId, indicatorId) {
   requestAnimationFrame(() => {
     const list = byId(listId);
-    byId(indicatorId).hidden = list.scrollHeight <= list.clientHeight + 1;
+    const indicator = byId(indicatorId);
+    if (indicator) indicator.hidden = list.scrollHeight <= list.clientHeight + 1;
   });
 }
 
@@ -1394,10 +1395,10 @@ byId('player-photo').onchange = async event => {
       if (request !== photoRequest || !byId('editor').open) return;
       const canvas = document.createElement('canvas');
       const size = Math.min(image.naturalWidth, image.naturalHeight);
-      canvas.width = canvas.height = Math.min(240, size);
+      canvas.width = canvas.height = Math.min(1600, size);
       canvas.getContext('2d').drawImage(image, (image.naturalWidth - size) / 2,
         (image.naturalHeight - size) / 2, size, size, 0, 0, canvas.width, canvas.height);
-      photo = canvas.toDataURL('image/webp', 0.68);
+      photo = canvas.toDataURL('image/webp', 0.92);
       updatePhoto();
       byId('editor-status').textContent = round || activeEvent.numberRound ? 'Saving player changes will clear any current draws.' : '';
     } finally {

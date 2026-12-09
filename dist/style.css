@@ -229,6 +229,7 @@ select{width:100%;font:inherit;color:#fff8e8;background:#154936;border:1px solid
   scrollbar-gutter:stable;
   scroll-padding-bottom:36px;
 }
+#families{min-height:70px;max-height:220px;overflow-y:scroll}
 .import-status{min-height:1.4em;margin-top:8px;color:var(--muted);font-size:.9rem}
 .history-entry{border-top:1px solid var(--line);padding:3px 0}
 .history-entry:first-child{margin-top:5px}
