@@ -642,10 +642,16 @@ const revealAudio = new Audio(revealSoundUrl);
 revealAudio.loop = true;
 revealAudio.preload = 'auto';
 const drawVolume = byId('draw-volume');
+const mobileAudioDevice = navigator.userAgentData?.mobile === true ||
+  /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// Desktop speakers commonly have substantially less output than phones. Boost only
+// desktop-class browsers before the existing compressor; mobile remains exactly 1x.
+const platformAudioGain = mobileAudioDevice ? 1 : 2;
 function applyAudioSettings(save = false) {
   const masterLevel = audioSettings.master / 100;
-  const musicLevel = masterLevel * audioSettings.music / 100;
-  const effectsLevel = masterLevel * audioSettings.effects / 100;
+  const musicLevel = masterLevel * audioSettings.music / 100 * platformAudioGain;
+  const effectsLevel = masterLevel * audioSettings.effects / 100 * platformAudioGain;
   // Web Audio gain is linear: 100% is unity and 300% is genuinely 3x (+9.54 dB).
   // The media-element value is only used by the no-Web-Audio fallback, where browsers cap it at 1.
   revealAudio.volume = revealMediaSource ? 1 : Math.min(1, musicLevel);
