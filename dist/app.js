@@ -659,8 +659,11 @@ let filmAudio;
 let musicGain;
 let effectsGain;
 let audioLimiter;
+let desktopCalibrationGain;
 let desktopOutputGain;
 let desktopPeakLimiter;
+let desktopCeilingLimiter;
+let preBoostAnalyser;
 let outputAnalyser;
 let revealMediaSource;
 let photoTransitionSound;
@@ -675,6 +678,11 @@ const mobileAudioDevice = navigator.userAgentData?.mobile === true ||
   /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 byId('desktop-audio-boost-control').hidden = mobileAudioDevice;
+console.info('[EA Audio] Device detection', {
+  mobile: mobileAudioDevice,
+  userAgent: navigator.userAgent,
+  desktopBoostPercent: audioSettings.desktopBoost
+});
 function applyAudioSettings(save = false) {
   const masterLevel = audioSettings.master / 100;
   const musicLevel = masterLevel * audioSettings.music / 100;
@@ -686,7 +694,9 @@ function applyAudioSettings(save = false) {
   revealAudio.muted = musicLevel === 0;
   if (musicGain) musicGain.gain.value = musicLevel;
   if (effectsGain) effectsGain.gain.value = effectsLevel;
-  if (desktopOutputGain) desktopOutputGain.gain.value = outputBoost;
+  if (desktopOutputGain) {
+    desktopOutputGain.gain.setValueAtTime(outputBoost, filmAudio?.currentTime ?? 0);
+  }
   if (save) {
     try { localStorage.setItem(audioStorageKey, JSON.stringify(audioSettings)); }
     catch { byId('storage-status').textContent = 'Audio settings could not be saved on this device.'; }
@@ -702,9 +712,61 @@ drawVolume.addEventListener('input', () => {
 desktopAudioBoost.addEventListener('change', () => {
   audioSettings.desktopBoost = Number(desktopAudioBoost.value);
   applyAudioSettings(true);
+  console.info('[EA Audio] Desktop boost changed', {
+    selectedPercent: audioSettings.desktopBoost,
+    actualGain: desktopOutputGain?.gain.value ?? audioSettings.desktopBoost / 100,
+    contextState: filmAudio?.state ?? 'not-created'
+  });
 });
 applyAudioSettings();
 let stopRevealSound = () => {};
+
+function measuredAudioLevel(analyser) {
+  if (!analyser) return null;
+  const samples = new Float32Array(analyser.fftSize);
+  analyser.getFloatTimeDomainData(samples);
+  let peak = 0;
+  let sumSquares = 0;
+  for (const sample of samples) {
+    peak = Math.max(peak, Math.abs(sample));
+    sumSquares += sample * sample;
+  }
+  return { peak, rms: Math.sqrt(sumSquares / samples.length) };
+}
+
+function desktopLimiterCurve() {
+  const curve = new Float32Array(65536);
+  for (let index = 0; index < curve.length; index++) {
+    const input = index * 2 / (curve.length - 1) - 1;
+    const absolute = Math.abs(input);
+    if (absolute <= 0.8) curve[index] = input;
+    else {
+      const shaped = 0.8 + 0.18 * (1 - Math.exp(-(absolute - 0.8) * 10)) / (1 - Math.exp(-2));
+      curve[index] = Math.sign(input) * shaped;
+    }
+  }
+  return curve;
+}
+
+let lastEffectsDebugTime = 0;
+function debugAudioPlayback(activeSource, delay = 60) {
+  if (activeSource === 'photo-transition-effect') {
+    if (performance.now() - lastEffectsDebugTime < 1000) return;
+    lastEffectsDebugTime = performance.now();
+  }
+  console.info('[EA Audio] Playback started', {
+    device: mobileAudioDevice ? 'mobile' : 'desktop',
+    selectedBoostPercent: mobileAudioDevice ? 100 : audioSettings.desktopBoost,
+    actualGain: desktopOutputGain?.gain.value ?? 1,
+    contextState: filmAudio?.state ?? 'unavailable',
+    activeSource
+  });
+  setTimeout(() => console.info('[EA Audio] Signal measurement', {
+    activeSource,
+    beforeAmplification: measuredAudioLevel(preBoostAnalyser),
+    afterAmplificationAndLimiter: measuredAudioLevel(outputAnalyser)
+  }), delay);
+}
 
 function prepareFilmSound() {
   const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -715,8 +777,11 @@ function prepareFilmSound() {
       musicGain = filmAudio.createGain();
       effectsGain = filmAudio.createGain();
       audioLimiter = filmAudio.createDynamicsCompressor();
+      desktopCalibrationGain = filmAudio.createGain();
       desktopOutputGain = filmAudio.createGain();
       desktopPeakLimiter = filmAudio.createDynamicsCompressor();
+      desktopCeilingLimiter = filmAudio.createWaveShaper();
+      preBoostAnalyser = filmAudio.createAnalyser();
       outputAnalyser = filmAudio.createAnalyser();
       // Web Audio's compressor is not a look-ahead brick wall. A conservative threshold
       // leaves enough attack margin to keep boosted playback below digital full scale.
@@ -725,21 +790,46 @@ function prepareFilmSound() {
       audioLimiter.ratio.value = 20;
       audioLimiter.attack.value = 0.001;
       audioLimiter.release.value = 0.08;
-      // Amplification happens after the original compressor so it produces a real
-      // audible increase. A fast second limiter catches only boosted output peaks.
+      // Match the former compressor's 100% perceived level without putting that
+      // compressor back in front of the adjustable desktop boost.
+      desktopCalibrationGain.gain.value = 1.28;
+      // A fast limiter catches boosted desktop peaks; mobile keeps its original compressor.
       desktopPeakLimiter.threshold.value = -1;
       desktopPeakLimiter.knee.value = 0;
-      desktopPeakLimiter.ratio.value = 20;
+      desktopPeakLimiter.ratio.value = 4;
       desktopPeakLimiter.attack.value = 0.0005;
       desktopPeakLimiter.release.value = 0.06;
+      desktopCeilingLimiter.curve = desktopLimiterCurve();
+      desktopCeilingLimiter.oversample = 'none';
+      preBoostAnalyser.fftSize = 2048;
       outputAnalyser.fftSize = 2048;
-      musicGain.connect(audioLimiter);
-      effectsGain.connect(audioLimiter);
-      audioLimiter.connect(desktopOutputGain);
-      desktopOutputGain.connect(desktopPeakLimiter);
-      desktopPeakLimiter.connect(outputAnalyser);
+      if (mobileAudioDevice) {
+        // Preserve the original mobile signal path and volume exactly.
+        musicGain.connect(audioLimiter);
+        effectsGain.connect(audioLimiter);
+        audioLimiter.connect(outputAnalyser);
+      } else {
+        // Desktop: source -> category/master gain -> analyser -> boost -> peak limiter.
+        // The old pre-boost compressor is intentionally bypassed because it cancelled
+        // most of the requested amplification.
+        musicGain.connect(desktopCalibrationGain);
+        effectsGain.connect(desktopCalibrationGain);
+        desktopCalibrationGain.connect(preBoostAnalyser);
+        preBoostAnalyser.connect(desktopOutputGain);
+        desktopOutputGain.connect(desktopPeakLimiter);
+        desktopPeakLimiter.connect(desktopCeilingLimiter);
+        desktopCeilingLimiter.connect(outputAnalyser);
+      }
       outputAnalyser.connect(filmAudio.destination);
+      filmAudio.onstatechange = () => console.info('[EA Audio] AudioContext state', filmAudio.state);
       applyAudioSettings();
+      console.info('[EA Audio] Signal route initialized', {
+        route: mobileAudioDevice
+          ? 'source -> category gain -> original compressor -> destination'
+          : 'source -> category gain -> calibration -> desktop boost -> peak limiter -> ceiling limiter -> destination',
+        actualGain: desktopOutputGain.gain.value,
+        contextState: filmAudio.state
+      });
     }
     if (!photoTransitionSound) {
       const sampleRate = filmAudio.sampleRate;
@@ -806,6 +896,7 @@ function playPhotoTransition(remainingMs, progress, frame) {
   source.playbackRate.value = playbackRate;
   connectSource(source, photoTransitionSound, effectsGain);
   source.start();
+  debugAudioPlayback('photo-transition-effect', 30);
 }
 
 function loadRevealSound() {
@@ -848,6 +939,9 @@ async function playRevealSound(bufferPromise) {
         revealAudio.volume = 1;
       }
       await revealAudio.play();
+      debugAudioPlayback(revealMediaSource
+        ? 'HTMLAudioElement -> MediaElementAudioSourceNode'
+        : 'HTMLAudioElement direct fallback', 250);
       if (!stopped) playButton.hidden = true;
     } catch {
       if (!stopped) playButton.hidden = false;
@@ -866,6 +960,7 @@ async function playRevealSound(bufferPromise) {
         connectSource(nextSource, buffer, musicGain);
         nextSource.start();
         source = nextSource;
+        debugAudioPlayback('AudioBufferSourceNode reveal loop', 250);
         return;
       } catch {
         // Try native playback if Web Audio cannot start the loop.
