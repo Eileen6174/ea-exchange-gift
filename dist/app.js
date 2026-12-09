@@ -463,10 +463,15 @@ function findOrder(group, first) {
 
 function portrait(element, player, fallback = '?') {
   element.replaceChildren();
+  element.style.removeProperty('--photo-source-size');
   if (player?.photo) {
     const image = document.createElement('img');
     image.src = player.photo;
     image.alt = '';
+    image.onload = () => {
+      const sourceSize = Math.min(image.naturalWidth, image.naturalHeight) / window.devicePixelRatio;
+      element.style.setProperty('--photo-source-size', `${sourceSize}px`);
+    };
     element.append(image);
   } else {
     element.textContent = player ? player.name.split(/\s+/).slice(0, 2)
@@ -1395,10 +1400,13 @@ byId('player-photo').onchange = async event => {
       if (request !== photoRequest || !byId('editor').open) return;
       const canvas = document.createElement('canvas');
       const size = Math.min(image.naturalWidth, image.naturalHeight);
-      canvas.width = canvas.height = Math.min(1600, size);
-      canvas.getContext('2d').drawImage(image, (image.naturalWidth - size) / 2,
+      canvas.width = canvas.height = Math.min(2048, size);
+      const context = canvas.getContext('2d');
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(image, (image.naturalWidth - size) / 2,
         (image.naturalHeight - size) / 2, size, size, 0, 0, canvas.width, canvas.height);
-      photo = canvas.toDataURL('image/webp', 0.92);
+      photo = canvas.toDataURL('image/png');
       updatePhoto();
       byId('editor-status').textContent = round || activeEvent.numberRound ? 'Saving player changes will clear any current draws.' : '';
     } finally {
