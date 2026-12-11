@@ -658,12 +658,14 @@ let effectsGain;
 let masterGain;
 let revealBoostGain;
 let revealCompressor;
+let revealMakeupGain;
 let outputLimiter;
 let outputAnalyser;
 let revealMediaSource;
 let photoTransitionSound;
 let revealSoundBuffer;
-const revealAmplification = 4;
+const revealAmplification = 6;
+const revealMakeupAmplification = 2;
 const revealSoundUrl = 'recipient-reveal-you.mp3?v=louder-20261211-1';
 const revealAudio = new Audio(revealSoundUrl);
 revealAudio.volume = 1;
@@ -717,6 +719,7 @@ function debugAudioPlayback(activeSource, delay = 60) {
   console.info('[EA Audio] Playback started', {
     masterVolume: audioSettings.master / 100,
     revealGain: revealBoostGain?.gain.value ?? revealAmplification,
+    revealMakeupGain: revealMakeupGain?.gain.value ?? revealMakeupAmplification,
     contextState: filmAudio?.state ?? 'unavailable',
     activeSource
   });
@@ -737,14 +740,16 @@ function prepareFilmSound() {
       masterGain = filmAudio.createGain();
       revealBoostGain = filmAudio.createGain();
       revealCompressor = filmAudio.createDynamicsCompressor();
+      revealMakeupGain = filmAudio.createGain();
       outputLimiter = filmAudio.createDynamicsCompressor();
       outputAnalyser = filmAudio.createAnalyser();
       revealBoostGain.gain.value = revealAmplification;
-      // Raise the reveal track by about 12 dB, then control
-      // its high transient peaks before it reaches the shared master output.
+      revealMakeupGain.gain.value = revealMakeupAmplification;
+      // Drive the compressor hard for a dense, loud reveal, then restore another
+      // 6 dB after compression. The final limiter catches peaks near full scale.
       revealCompressor.threshold.value = -14;
       revealCompressor.knee.value = 8;
-      revealCompressor.ratio.value = 4;
+      revealCompressor.ratio.value = 3;
       revealCompressor.attack.value = 0.004;
       revealCompressor.release.value = 0.18;
       // The last stage only catches peaks near full scale; it does not reduce the
@@ -756,7 +761,8 @@ function prepareFilmSound() {
       outputLimiter.release.value = 0.08;
       outputAnalyser.fftSize = 2048;
       revealBoostGain.connect(revealCompressor);
-      revealCompressor.connect(musicGain);
+      revealCompressor.connect(revealMakeupGain);
+      revealMakeupGain.connect(musicGain);
       musicGain.connect(masterGain);
       effectsGain.connect(masterGain);
       masterGain.connect(outputLimiter);
@@ -765,8 +771,9 @@ function prepareFilmSound() {
       filmAudio.onstatechange = () => console.info('[EA Audio] AudioContext state', filmAudio.state);
       applyAudioSettings();
       console.info('[EA Audio] Signal route initialized', {
-        route: 'source -> reveal boost/compressor -> category -> master -> peak limiter -> destination',
+        route: 'source -> reveal boost/compressor/makeup -> category -> master -> peak limiter -> destination',
         revealGain: revealBoostGain.gain.value,
+        revealMakeupGain: revealMakeupGain.gain.value,
         contextState: filmAudio.state
       });
     }
