@@ -663,8 +663,8 @@ let outputAnalyser;
 let revealMediaSource;
 let photoTransitionSound;
 let revealSoundBuffer;
-const revealAmplification = 3;
-const revealSoundUrl = 'recipient-reveal-whatsapp-remastered.mp3?v=master-20261208-1';
+const revealAmplification = 4;
+const revealSoundUrl = 'recipient-reveal-you.mp3?v=louder-20261211-1';
 const revealAudio = new Audio(revealSoundUrl);
 revealAudio.volume = 1;
 revealAudio.loop = true;
@@ -740,7 +740,7 @@ function prepareFilmSound() {
       outputLimiter = filmAudio.createDynamicsCompressor();
       outputAnalyser = filmAudio.createAnalyser();
       revealBoostGain.gain.value = revealAmplification;
-      // Raise the reveal track's low average level by about 9.5 dB, then control
+      // Raise the reveal track by about 12 dB, then control
       // its high transient peaks before it reaches the shared master output.
       revealCompressor.threshold.value = -14;
       revealCompressor.knee.value = 8;
