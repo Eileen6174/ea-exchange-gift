@@ -655,24 +655,32 @@ function showAdmin() {
 let filmAudio;
 let musicGain;
 let effectsGain;
+let masterGain;
+let revealBoostGain;
+let revealCompressor;
+let outputLimiter;
 let outputAnalyser;
+let revealMediaSource;
 let photoTransitionSound;
 let revealSoundBuffer;
-const defaultAudioVolume = 0.8;
+const revealAmplification = 3;
 const revealSoundUrl = 'recipient-reveal-whatsapp-remastered.mp3?v=master-20261208-1';
 const revealAudio = new Audio(revealSoundUrl);
-revealAudio.volume = defaultAudioVolume;
+revealAudio.volume = 1;
 revealAudio.loop = true;
 revealAudio.preload = 'auto';
 const drawVolume = byId('draw-volume');
 function applyAudioSettings(save = false) {
   const masterLevel = audioSettings.master / 100;
-  const musicLevel = defaultAudioVolume * masterLevel * audioSettings.music / 100;
-  const effectsLevel = defaultAudioVolume * masterLevel * audioSettings.effects / 100;
-  revealAudio.volume = Math.min(1, musicLevel);
-  revealAudio.muted = musicLevel === 0;
+  const musicLevel = audioSettings.music / 100;
+  const effectsLevel = audioSettings.effects / 100;
+  // Keep the media element at unity. The master control is applied once, at the
+  // end of the Web Audio graph, so category and master values cannot attenuate twice.
+  revealAudio.volume = 1;
+  revealAudio.muted = masterLevel === 0 || musicLevel === 0;
   if (musicGain) musicGain.gain.value = musicLevel;
   if (effectsGain) effectsGain.gain.value = effectsLevel;
+  if (masterGain) masterGain.gain.setValueAtTime(masterLevel, filmAudio?.currentTime ?? 0);
   if (save) {
     try { localStorage.setItem(audioStorageKey, JSON.stringify(audioSettings)); }
     catch { byId('storage-status').textContent = 'Audio settings could not be saved on this device.'; }
@@ -707,7 +715,8 @@ function debugAudioPlayback(activeSource, delay = 60) {
     lastEffectsDebugTime = performance.now();
   }
   console.info('[EA Audio] Playback started', {
-    volume: defaultAudioVolume * audioSettings.master / 100,
+    masterVolume: audioSettings.master / 100,
+    revealGain: revealBoostGain?.gain.value ?? revealAmplification,
     contextState: filmAudio?.state ?? 'unavailable',
     activeSource
   });
@@ -725,15 +734,39 @@ function prepareFilmSound() {
     if (!outputAnalyser) {
       musicGain = filmAudio.createGain();
       effectsGain = filmAudio.createGain();
+      masterGain = filmAudio.createGain();
+      revealBoostGain = filmAudio.createGain();
+      revealCompressor = filmAudio.createDynamicsCompressor();
+      outputLimiter = filmAudio.createDynamicsCompressor();
       outputAnalyser = filmAudio.createAnalyser();
+      revealBoostGain.gain.value = revealAmplification;
+      // Raise the reveal track's low average level by about 9.5 dB, then control
+      // its high transient peaks before it reaches the shared master output.
+      revealCompressor.threshold.value = -14;
+      revealCompressor.knee.value = 8;
+      revealCompressor.ratio.value = 4;
+      revealCompressor.attack.value = 0.004;
+      revealCompressor.release.value = 0.18;
+      // The last stage only catches peaks near full scale; it does not reduce the
+      // normal body of the music or effects.
+      outputLimiter.threshold.value = -1;
+      outputLimiter.knee.value = 0;
+      outputLimiter.ratio.value = 20;
+      outputLimiter.attack.value = 0.001;
+      outputLimiter.release.value = 0.08;
       outputAnalyser.fftSize = 2048;
-      musicGain.connect(outputAnalyser);
-      effectsGain.connect(outputAnalyser);
+      revealBoostGain.connect(revealCompressor);
+      revealCompressor.connect(musicGain);
+      musicGain.connect(masterGain);
+      effectsGain.connect(masterGain);
+      masterGain.connect(outputLimiter);
+      outputLimiter.connect(outputAnalyser);
       outputAnalyser.connect(filmAudio.destination);
       filmAudio.onstatechange = () => console.info('[EA Audio] AudioContext state', filmAudio.state);
       applyAudioSettings();
       console.info('[EA Audio] Signal route initialized', {
-        route: 'source -> 80% category/master gain -> destination',
+        route: 'source -> reveal boost/compressor -> category -> master -> peak limiter -> destination',
+        revealGain: revealBoostGain.gain.value,
         contextState: filmAudio.state
       });
     }
@@ -819,9 +852,10 @@ function loadRevealSound() {
   return revealSoundBuffer;
 }
 
-async function playRevealSound() {
+async function playRevealSound(bufferPromise) {
   stopRevealSound();
   const playButton = byId('play-reveal-sound');
+  let source;
   let stopped = false;
   stopRevealSound = () => {
     stopped = true;
@@ -829,14 +863,23 @@ async function playRevealSound() {
     playButton.onclick = null;
     revealAudio.pause();
     revealAudio.currentTime = 0;
+    if (source) {
+      try { source.stop(); } catch { /* The source already ended. */ }
+      source = undefined;
+    }
   };
 
   const playWithBrowser = async () => {
     try {
+      prepareFilmSound();
+      if (filmAudio && revealBoostGain && !revealMediaSource) {
+        revealMediaSource = filmAudio.createMediaElementSource(revealAudio);
+        revealMediaSource.connect(revealBoostGain);
+      }
       revealAudio.currentTime = 0;
       applyAudioSettings();
       await revealAudio.play();
-      debugAudioPlayback('HTMLAudioElement direct playback', 250);
+      debugAudioPlayback('HTMLAudioElement amplified playback', 250);
       if (!stopped) playButton.hidden = true;
     } catch {
       if (!stopped) playButton.hidden = false;
@@ -844,6 +887,24 @@ async function playRevealSound() {
   };
   playButton.onclick = playWithBrowser;
 
+  if (filmAudio?.state === 'running' && revealBoostGain) {
+    const buffer = await bufferPromise;
+    if (stopped) return;
+    if (buffer && filmAudio.state === 'running') {
+      try {
+        const nextSource = filmAudio.createBufferSource();
+        nextSource.buffer = buffer;
+        nextSource.loop = true;
+        connectSource(nextSource, buffer, revealBoostGain);
+        nextSource.start();
+        source = nextSource;
+        debugAudioPlayback('AudioBufferSourceNode amplified reveal loop', 250);
+        return;
+      } catch {
+        // Fall back to the same amplified media-element route.
+      }
+    }
+  }
   await playWithBrowser();
 }
 
@@ -896,7 +957,7 @@ async function runAudioTest(kind) {
     }
     const source = filmAudio.createBufferSource();
     source.buffer = buffer;
-    sourceLevels = connectSource(source, buffer, musicGain);
+    sourceLevels = connectSource(source, buffer, revealBoostGain);
     source.start(0, Math.min(5, Math.max(0, buffer.duration - 2)), 2);
     sources.push(source);
   } else {
@@ -919,6 +980,7 @@ function spin() {
   const taken = new Set(round.order.slice(0, round.turn).map(index => round.assignments[index]));
   const possible = shuffled(players.filter((player, index) => !taken.has(index) && eligible(giver, player)));
   prepareFilmSound();
+  const revealSound = loadRevealSound();
   const finish = () => {
     round.revealed = round.turn + 1;
     spinning = false;
@@ -926,7 +988,7 @@ function spin() {
     byId('settings-tab').disabled = false;
     persist();
     renderGame();
-    playRevealSound();
+    playRevealSound(revealSound);
   };
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     finish();
