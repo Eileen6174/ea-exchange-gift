@@ -17,7 +17,7 @@ let players = [];
 let round = null;
 let families = [];
 let saved;
-let audioSettings = { master: 100, music: 100, effects: 100, desktopBoost: 200 };
+let audioSettings = { master: 100, music: 100, effects: 100 };
 let licenseState = null;
 let cloudReady = false;
 let cloudSaveTimer = 0;
@@ -29,12 +29,10 @@ try {
   saved = JSON.parse(localStorage.getItem(storageKey));
   const storedAudio = JSON.parse(localStorage.getItem(audioStorageKey));
   if (storedAudio) {
-    const storedDesktopBoost = Number(storedAudio.desktopBoost ?? 200);
     audioSettings = {
       master: Math.max(0, Math.min(100, Number(storedAudio.master ?? 100))),
       music: 100,
-      effects: 100,
-      desktopBoost: [100, 150, 200, 250, 300].includes(storedDesktopBoost) ? storedDesktopBoost : 200
+      effects: 100
     };
   }
   licenseState = JSON.parse(localStorage.getItem(licenseStorageKey));
@@ -619,9 +617,8 @@ function showFullScreen(active) {
   byId('exit-fullscreen').hidden = !active || numberMode;
   byId('number-exit-fullscreen').hidden = !numberMode;
   const volumeControl = byId('draw-volume-control');
-  const boostControl = byId('desktop-audio-boost-control');
-  if (active) byId(numberMode ? 'number-exit-fullscreen' : 'exit-fullscreen').before(volumeControl, boostControl);
-  else byId('fullscreen-tab').after(volumeControl, boostControl);
+  if (active) byId(numberMode ? 'number-exit-fullscreen' : 'exit-fullscreen').before(volumeControl);
+  else byId('fullscreen-tab').after(volumeControl);
   if (!active) {
     try {
       screen.orientation?.unlock?.();
@@ -657,47 +654,25 @@ function showAdmin() {
 
 let filmAudio;
 let musicGain;
-let revealSongGain;
 let effectsGain;
-let audioLimiter;
-let desktopCalibrationGain;
-let desktopOutputGain;
-let desktopPeakLimiter;
-let desktopCeilingLimiter;
-let preBoostAnalyser;
 let outputAnalyser;
-let revealMediaSource;
 let photoTransitionSound;
 let revealSoundBuffer;
+const defaultAudioVolume = 0.8;
 const revealSoundUrl = 'recipient-reveal-whatsapp-remastered.mp3?v=master-20261208-1';
 const revealAudio = new Audio(revealSoundUrl);
+revealAudio.volume = defaultAudioVolume;
 revealAudio.loop = true;
 revealAudio.preload = 'auto';
 const drawVolume = byId('draw-volume');
-const desktopAudioBoost = byId('desktop-audio-boost');
-const mobileAudioDevice = navigator.userAgentData?.mobile === true ||
-  /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
-  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-byId('desktop-audio-boost-control').hidden = mobileAudioDevice;
-console.info('[EA Audio] Device detection', {
-  mobile: mobileAudioDevice,
-  userAgent: navigator.userAgent,
-  desktopBoostPercent: audioSettings.desktopBoost
-});
 function applyAudioSettings(save = false) {
   const masterLevel = audioSettings.master / 100;
-  const musicLevel = masterLevel * audioSettings.music / 100;
-  const effectsLevel = masterLevel * audioSettings.effects / 100;
-  const outputBoost = mobileAudioDevice ? 1 : audioSettings.desktopBoost / 100;
-  // Web Audio gain is linear: 100% is unity and 300% is genuinely 3x (+9.54 dB).
-  // The media-element value is only used by the no-Web-Audio fallback, where browsers cap it at 1.
-  revealAudio.volume = revealMediaSource ? 1 : Math.min(1, musicLevel);
+  const musicLevel = defaultAudioVolume * masterLevel * audioSettings.music / 100;
+  const effectsLevel = defaultAudioVolume * masterLevel * audioSettings.effects / 100;
+  revealAudio.volume = Math.min(1, musicLevel);
   revealAudio.muted = musicLevel === 0;
   if (musicGain) musicGain.gain.value = musicLevel;
   if (effectsGain) effectsGain.gain.value = effectsLevel;
-  if (desktopOutputGain) {
-    desktopOutputGain.gain.setValueAtTime(outputBoost, filmAudio?.currentTime ?? 0);
-  }
   if (save) {
     try { localStorage.setItem(audioStorageKey, JSON.stringify(audioSettings)); }
     catch { byId('storage-status').textContent = 'Audio settings could not be saved on this device.'; }
@@ -705,19 +680,9 @@ function applyAudioSettings(save = false) {
 }
 
 drawVolume.value = audioSettings.master;
-desktopAudioBoost.value = audioSettings.desktopBoost;
 drawVolume.addEventListener('input', () => {
   audioSettings.master = drawVolume.valueAsNumber;
   applyAudioSettings(true);
-});
-desktopAudioBoost.addEventListener('change', () => {
-  audioSettings.desktopBoost = Number(desktopAudioBoost.value);
-  applyAudioSettings(true);
-  console.info('[EA Audio] Desktop boost changed', {
-    selectedPercent: audioSettings.desktopBoost,
-    actualGain: desktopOutputGain?.gain.value ?? audioSettings.desktopBoost / 100,
-    contextState: filmAudio?.state ?? 'not-created'
-  });
 });
 applyAudioSettings();
 let stopRevealSound = () => {};
@@ -735,20 +700,6 @@ function measuredAudioLevel(analyser) {
   return { peak, rms: Math.sqrt(sumSquares / samples.length) };
 }
 
-function desktopLimiterCurve() {
-  const curve = new Float32Array(65536);
-  for (let index = 0; index < curve.length; index++) {
-    const input = index * 2 / (curve.length - 1) - 1;
-    const absolute = Math.abs(input);
-    if (absolute <= 0.8) curve[index] = input;
-    else {
-      const shaped = 0.8 + 0.18 * (1 - Math.exp(-(absolute - 0.8) * 10)) / (1 - Math.exp(-2));
-      curve[index] = Math.sign(input) * shaped;
-    }
-  }
-  return curve;
-}
-
 let lastEffectsDebugTime = 0;
 function debugAudioPlayback(activeSource, delay = 60) {
   if (activeSource === 'photo-transition-effect') {
@@ -756,17 +707,13 @@ function debugAudioPlayback(activeSource, delay = 60) {
     lastEffectsDebugTime = performance.now();
   }
   console.info('[EA Audio] Playback started', {
-    device: mobileAudioDevice ? 'mobile' : 'desktop',
-    selectedBoostPercent: mobileAudioDevice ? 100 : audioSettings.desktopBoost,
-    actualGain: desktopOutputGain?.gain.value ?? 1,
-    revealSongNormalizationGain: revealSongGain?.gain.value ?? 1,
+    volume: defaultAudioVolume * audioSettings.master / 100,
     contextState: filmAudio?.state ?? 'unavailable',
     activeSource
   });
   setTimeout(() => console.info('[EA Audio] Signal measurement', {
     activeSource,
-    beforeAmplification: measuredAudioLevel(preBoostAnalyser),
-    afterAmplificationAndLimiter: measuredAudioLevel(outputAnalyser)
+    output: measuredAudioLevel(outputAnalyser)
   }), delay);
 }
 
@@ -775,66 +722,18 @@ function prepareFilmSound() {
   if (!AudioContext) return;
   try {
     filmAudio ??= new AudioContext();
-    if (!audioLimiter) {
+    if (!outputAnalyser) {
       musicGain = filmAudio.createGain();
-      revealSongGain = filmAudio.createGain();
       effectsGain = filmAudio.createGain();
-      audioLimiter = filmAudio.createDynamicsCompressor();
-      desktopCalibrationGain = filmAudio.createGain();
-      desktopOutputGain = filmAudio.createGain();
-      desktopPeakLimiter = filmAudio.createDynamicsCompressor();
-      desktopCeilingLimiter = filmAudio.createWaveShaper();
-      preBoostAnalyser = filmAudio.createAnalyser();
       outputAnalyser = filmAudio.createAnalyser();
-      // Web Audio's compressor is not a look-ahead brick wall. A conservative threshold
-      // leaves enough attack margin to keep boosted playback below digital full scale.
-      audioLimiter.threshold.value = -6.5;
-      audioLimiter.knee.value = 0;
-      audioLimiter.ratio.value = 20;
-      audioLimiter.attack.value = 0.001;
-      audioLimiter.release.value = 0.08;
-      // Match the former compressor's 100% perceived level without putting that
-      // compressor back in front of the adjustable desktop boost.
-      desktopCalibrationGain.gain.value = 1.28;
-      // The reveal MP3 has a high crest factor and low average level. Normalize only
-      // this song on desktop; mobile remains at its existing unity gain.
-      revealSongGain.gain.value = mobileAudioDevice ? 1 : 2;
-      revealSongGain.connect(musicGain);
-      // A fast limiter catches boosted desktop peaks; mobile keeps its original compressor.
-      desktopPeakLimiter.threshold.value = -1;
-      desktopPeakLimiter.knee.value = 0;
-      desktopPeakLimiter.ratio.value = 4;
-      desktopPeakLimiter.attack.value = 0.0005;
-      desktopPeakLimiter.release.value = 0.06;
-      desktopCeilingLimiter.curve = desktopLimiterCurve();
-      desktopCeilingLimiter.oversample = 'none';
-      preBoostAnalyser.fftSize = 2048;
       outputAnalyser.fftSize = 2048;
-      if (mobileAudioDevice) {
-        // Preserve the original mobile signal path and volume exactly.
-        musicGain.connect(audioLimiter);
-        effectsGain.connect(audioLimiter);
-        audioLimiter.connect(outputAnalyser);
-      } else {
-        // Desktop: source -> category/master gain -> analyser -> boost -> peak limiter.
-        // The old pre-boost compressor is intentionally bypassed because it cancelled
-        // most of the requested amplification.
-        musicGain.connect(desktopCalibrationGain);
-        effectsGain.connect(desktopCalibrationGain);
-        desktopCalibrationGain.connect(preBoostAnalyser);
-        preBoostAnalyser.connect(desktopOutputGain);
-        desktopOutputGain.connect(desktopPeakLimiter);
-        desktopPeakLimiter.connect(desktopCeilingLimiter);
-        desktopCeilingLimiter.connect(outputAnalyser);
-      }
+      musicGain.connect(outputAnalyser);
+      effectsGain.connect(outputAnalyser);
       outputAnalyser.connect(filmAudio.destination);
       filmAudio.onstatechange = () => console.info('[EA Audio] AudioContext state', filmAudio.state);
       applyAudioSettings();
       console.info('[EA Audio] Signal route initialized', {
-        route: mobileAudioDevice
-          ? 'source -> category gain -> original compressor -> destination'
-          : 'source -> category gain -> calibration -> desktop boost -> peak limiter -> ceiling limiter -> destination',
-        actualGain: desktopOutputGain.gain.value,
+        route: 'source -> 80% category/master gain -> destination',
         contextState: filmAudio.state
       });
     }
@@ -920,10 +819,9 @@ function loadRevealSound() {
   return revealSoundBuffer;
 }
 
-async function playRevealSound(bufferPromise) {
+async function playRevealSound() {
   stopRevealSound();
   const playButton = byId('play-reveal-sound');
-  let source;
   let stopped = false;
   stopRevealSound = () => {
     stopped = true;
@@ -931,24 +829,14 @@ async function playRevealSound(bufferPromise) {
     playButton.onclick = null;
     revealAudio.pause();
     revealAudio.currentTime = 0;
-    if (source) {
-      source.stop();
-      source = undefined;
-    }
   };
 
   const playWithBrowser = async () => {
     try {
-      prepareFilmSound();
-      if (filmAudio && musicGain && !revealMediaSource) {
-        revealMediaSource = filmAudio.createMediaElementSource(revealAudio);
-        revealMediaSource.connect(revealSongGain);
-        revealAudio.volume = 1;
-      }
+      revealAudio.currentTime = 0;
+      applyAudioSettings();
       await revealAudio.play();
-      debugAudioPlayback(revealMediaSource
-        ? 'HTMLAudioElement -> MediaElementAudioSourceNode'
-        : 'HTMLAudioElement direct fallback', 250);
+      debugAudioPlayback('HTMLAudioElement direct playback', 250);
       if (!stopped) playButton.hidden = true;
     } catch {
       if (!stopped) playButton.hidden = false;
@@ -956,24 +844,6 @@ async function playRevealSound(bufferPromise) {
   };
   playButton.onclick = playWithBrowser;
 
-  if (filmAudio?.state === 'running' && musicGain) {
-    const buffer = await bufferPromise;
-    if (stopped) return;
-    if (buffer && filmAudio.state === 'running') {
-      try {
-        const nextSource = filmAudio.createBufferSource();
-        nextSource.buffer = buffer;
-        nextSource.loop = true;
-        connectSource(nextSource, buffer, revealSongGain);
-        nextSource.start();
-        source = nextSource;
-        debugAudioPlayback('AudioBufferSourceNode reveal loop', 250);
-        return;
-      } catch {
-        // Try native playback if Web Audio cannot start the loop.
-      }
-    }
-  }
   await playWithBrowser();
 }
 
@@ -1049,7 +919,6 @@ function spin() {
   const taken = new Set(round.order.slice(0, round.turn).map(index => round.assignments[index]));
   const possible = shuffled(players.filter((player, index) => !taken.has(index) && eligible(giver, player)));
   prepareFilmSound();
-  const revealSound = loadRevealSound();
   const finish = () => {
     round.revealed = round.turn + 1;
     spinning = false;
@@ -1057,7 +926,7 @@ function spin() {
     byId('settings-tab').disabled = false;
     persist();
     renderGame();
-    playRevealSound(revealSound);
+    playRevealSound();
   };
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     finish();
