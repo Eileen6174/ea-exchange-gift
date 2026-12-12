@@ -19,12 +19,14 @@ let families = [];
 let saved;
 let audioSettings = { master: 100, music: 100, effects: 100 };
 let licenseState = null;
-let cloudReady = false;
 let cloudSaveTimer = 0;
-let lastCloudState = '';
+let saveQueue = Promise.resolve();
 let localRevision = 0;
 let cloudLoadRequest = 0;
+const dirtyEvents = new Map();
+let needsInitialEvent = true;
 const deletedEventIds = new Set();
+const playingEvents = new Set();
 try {
   saved = JSON.parse(localStorage.getItem(storageKey));
   const storedAudio = JSON.parse(localStorage.getItem(audioStorageKey));
@@ -190,44 +192,40 @@ function newId() {
   return Array.from(bytes, value => value.toString(16).padStart(8, '0')).join('');
 }
 
-function stateSnapshot() {
-  return { events, activeEventId: activeEvent?.id };
-}
-
-function cloudStateSnapshot(state = stateSnapshot()) {
-  return {
-    ...state,
-    events: state.events.map(event => ({
-      ...event,
-      players: (event.players ?? []).map(player => {
-        const { photo: ignoredPhoto, ...withoutPhoto } = player;
-        return withoutPhoto;
-      })
-    }))
+function saveLocalState() {
+  const state = {
+    events, activeEventId: activeEvent.id,
+    pending: [...dirtyEvents.keys()], deleted: [...deletedEventIds]
   };
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(state));
+  } catch {
+    // Keep progress even when base64 photos exhaust the browser quota.
+    localStorage.setItem(storageKey, JSON.stringify(state, (key, value) =>
+      key === 'photo' || key === 'photoSource' ? undefined : value));
+  }
 }
 
-function saveLocalState(state) {
-  localStorage.setItem(storageKey, JSON.stringify(state));
+function cacheProgress() {
+  try {
+    saveLocalState();
+  } catch {
+    byId('storage-status').textContent = 'Browser storage is unavailable or full.';
+  }
 }
 
-function scheduleCloudSave(state) {
-  if (!cloudReady) return;
+function scheduleCloudSave() {
   clearTimeout(cloudSaveTimer);
-  cloudSaveTimer = setTimeout(() => saveCloudState(state), 500);
+  cloudSaveTimer = setTimeout(saveCloudState, 500);
 }
 
 function persist() {
   Object.assign(activeEvent, { players, round, families, firstPlayerId });
   localRevision++;
-  const state = stateSnapshot();
-  try {
-    saveLocalState(state);
-    byId('storage-status').textContent = '';
-  } catch {
-    byId('storage-status').textContent = 'Browser storage is unavailable or full. Changes will last until you close or reload this page.';
-  }
-  scheduleCloudSave(state);
+  dirtyEvents.set(activeEvent.id, localRevision);
+  if (round || activeEvent.numberRound) playingEvents.add(activeEvent.id);
+  cacheProgress();
+  scheduleCloudSave();
 }
 
 async function cloudRequest(path = '', options = {}) {
@@ -241,10 +239,23 @@ async function cloudRequest(path = '', options = {}) {
   });
 }
 
-async function saveCloudState(state = stateSnapshot()) {
-  const cloudState = cloudStateSnapshot(state);
-  const serialized = JSON.stringify(cloudState);
-  if (serialized === lastCloudState) return true;
+// Serialize partial merges. A later edit must survive an earlier acknowledgement.
+function saveCloudState() {
+  saveQueue = saveQueue.then(flushChanges, flushChanges);
+  return saveQueue;
+}
+
+async function flushChanges() {
+  if (!dirtyEvents.size && !deletedEventIds.size) return true;
+  const changed = events.filter(event => dirtyEvents.has(event.id));
+  const removed = [...deletedEventIds];
+  const cloudState = {
+    events: changed.map(event => ({
+      ...event,
+      players: event.players.map(({ photo, ...player }) => player)
+    }))
+  };
+  const pending = new Map(dirtyEvents);
   try {
     const response = await fetch(cloudMergeStateUrl, {
       method: 'POST',
@@ -254,12 +265,15 @@ async function saveCloudState(state = stateSnapshot()) {
       },
       body: JSON.stringify({
         p_data: cloudState,
-        p_deleted_event_ids: [...deletedEventIds]
+        p_deleted_event_ids: removed
       })
     });
     if (!response.ok) throw new Error(`Online save failed (${response.status}).`);
-    lastCloudState = serialized;
-    deletedEventIds.clear();
+    for (const [id, version] of pending) {
+      if (dirtyEvents.get(id) === version) dirtyEvents.delete(id);
+    }
+    removed.forEach(id => deletedEventIds.delete(id));
+    cacheProgress();
     byId('storage-status').textContent = '';
     return true;
   } catch {
@@ -279,14 +293,22 @@ async function cloudPhotoRequest(path = '', options = {}) {
   });
 }
 
-async function saveCloudPhoto(player) {
+function photoKey(event, player) {
+  return encodeURIComponent(event.id) + ':' + encodeURIComponent(player.id);
+}
+
+async function saveCloudPhoto(event, player) {
   try {
-    const response = player.photo ? await cloudPhotoRequest('', {
+    // An empty scoped row masks any legacy photo after explicit removal.
+    const response = await cloudPhotoRequest('', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify({ player_id: player.id, photo: player.photo, updated_at: new Date().toISOString() })
-    }) : await cloudPhotoRequest(`?player_id=eq.${encodeURIComponent(player.id)}`, { method: 'DELETE' });
-    if (!response.ok) throw new Error(`Photo save failed (${response.status}).`);
+      body: JSON.stringify({
+        player_id: photoKey(event, player), photo: player.photo || '',
+        updated_at: new Date().toISOString()
+      })
+    });
+    if (!response.ok) throw new Error('Photo save failed');
     return true;
   } catch {
     byId('storage-status').textContent = 'The player photo could not be saved online.';
@@ -294,95 +316,93 @@ async function saveCloudPhoto(player) {
   }
 }
 
-async function hydrateCloudPhotos(state) {
-  const cloudPlayers = (state.events ?? []).flatMap(event => event.players ?? []);
-  const savedPhotos = new Map();
-  // Loading every base64 photo in one PostgREST response can exceed the server response
-  // limit once high-resolution images exist. Fetch small batches by player instead.
-  for (let start = 0; start < cloudPlayers.length; start += 4) {
-    const batch = cloudPlayers.slice(start, start + 4);
-    await Promise.all(batch.map(async player => {
+async function hydrateCloudPhotos(remote, current) {
+  const owners = new Map();
+  const cached = new Map();
+  for (const event of [...events, ...remote]) {
+    for (const player of event.players) {
+      if (!owners.has(player.id)) owners.set(player.id, new Set());
+      owners.get(player.id).add(event.id);
+      if (player.photo) cached.set(photoKey(event, player), player.photo);
+    }
+  }
+  const entries = remote.flatMap(event => event.players.map(player => ({ event, player })));
+  for (let i = 0; i < entries.length && current(); i += 4) {
+    await Promise.all(entries.slice(i, i + 4).map(async ({ event, player }) => {
+      const key = photoKey(event, player);
+      player.photo = cached.get(key) || '';
+      const keys = [key];
+      // Old rows only identify a player. Never guess between two owners.
+      if (owners.get(player.id).size === 1) keys.push(player.id);
+      const filter = keys.map(id => encodeURIComponent(JSON.stringify(id))).join(',');
       const response = await cloudPhotoRequest(
-        `?player_id=eq.${encodeURIComponent(player.id)}&select=photo&limit=1`
+        '?player_id=in.(' + filter + ')&select=player_id,photo'
       );
       if (!response.ok) return;
       const rows = await response.json();
-      if (rows[0]?.photo) savedPhotos.set(player.id, rows[0].photo);
+      const row = rows.find(item => item.player_id === key) ??
+        rows.find(item => item.player_id === player.id);
+      if (row) player.photo = row.photo;
     }));
   }
-  const devicePhotos = new Map(events.flatMap(event => event.players ?? [])
-    .filter(player => player.photo).map(player => [player.id, player.photo]));
-  const legacyPhotos = [];
-  let containedEmbeddedPhotos = false;
-  for (const event of state.events ?? []) {
-    for (const player of event.players ?? []) {
-      const embeddedPhoto = player.photo;
-      if (embeddedPhoto) containedEmbeddedPhotos = true;
-      if (savedPhotos.has(player.id)) player.photo = savedPhotos.get(player.id);
-      else if (embeddedPhoto) legacyPhotos.push(player);
-      else if (devicePhotos.has(player.id)) {
-        player.photo = devicePhotos.get(player.id);
-        legacyPhotos.push(player);
-      } else player.photo = '';
-    }
-  }
-  for (const player of legacyPhotos) {
-    if (!await saveCloudPhoto(player)) throw new Error('Existing photo migration failed.');
-  }
-  return containedEmbeddedPhotos || legacyPhotos.length > 0;
-}
-
-async function saveStatePhotos(state) {
-  for (const event of state.events ?? []) {
-    for (const player of event.players ?? []) {
-      if (player.photo && !await saveCloudPhoto(player)) return false;
-    }
-  }
-  return true;
-}
-
-function applyCloudState(state) {
-  if (!state?.events?.length) return false;
-  saved = state;
-  events = state.events;
-  openEvent(events.find(event => event.id === state.activeEventId) ?? events[0]);
-  try { saveLocalState(state); } catch { /* Local fallback is optional when cloud storage works. */ }
-  if (!byId('settings').hidden) renderSettings();
-  renderGame();
-  return true;
 }
 
 async function loadCloudState() {
   const request = ++cloudLoadRequest;
   const revision = localRevision;
+  const current = () => request === cloudLoadRequest && revision === localRevision &&
+    !spinning && !document.querySelector('dialog[open]');
   try {
+    if (dirtyEvents.size || deletedEventIds.size) {
+      if (!await saveCloudState() || !current()) return;
+    }
     const response = await cloudRequest('?id=eq.global&select=data');
-    if (!response.ok) throw new Error(`Online load failed (${response.status}).`);
+    if (!response.ok) throw new Error('Online load failed');
     const rows = await response.json();
-    if (request !== cloudLoadRequest || revision !== localRevision) {
-      cloudReady = true;
+    if (!current()) return;
+    const remote = rows[0]?.data?.events;
+    if (!remote?.length) {
+      if (events.length > 1 || events.some(event => event.players.length)) {
+        for (const event of events) {
+          for (const player of event.players) {
+            if (!current() || (player.photo && !await saveCloudPhoto(event, player))) return;
+          }
+        }
+        if (!current()) return;
+        events.forEach(event => dirtyEvents.set(event.id, localRevision));
+        await saveCloudState();
+      }
       return;
     }
-    const cloudState = rows[0]?.data;
-    if (cloudState?.events?.length) {
-      const migratedPhotos = await hydrateCloudPhotos(cloudState);
-      lastCloudState = migratedPhotos ? '' : JSON.stringify(cloudStateSnapshot(cloudState));
-      applyCloudState(cloudState);
-      cloudReady = true;
-      if (migratedPhotos) await saveCloudState(cloudState);
-    } else {
-      const hasLocalData = events.length > 1 || events.some(event => event.players?.length);
-      if (hasLocalData) {
-        const localState = stateSnapshot();
-        await saveStatePhotos(localState);
-        await saveCloudState(localState);
+    await hydrateCloudPhotos(remote, current);
+    if (!current()) return;
+
+    // Selection belongs to this browser. Only a fresh installation needs a default.
+    const selected = activeEvent.id;
+    const initial = needsInitialEvent && !localRevision;
+    needsInitialEvent = false;
+    const merged = remote.map(event => {
+      const local = events.find(item => item.id === event.id);
+      if (!local || !playingEvents.has(event.id)) return event;
+      // A game can begin before the first photo download finishes.
+      for (const player of local.players) {
+        if (player.photo == null) player.photo = event.players.find(item => item.id === player.id)?.photo;
       }
+      return local;
+    });
+    for (const local of events) {
+      if (!initial && (local.id === selected || playingEvents.has(local.id)) &&
+          !merged.some(item => item.id === local.id)) merged.push(local);
     }
-    cloudReady = true;
+    events = merged;
+    const target = initial ? events[0] : events.find(event => event.id === selected);
+    if (target !== activeEvent) openEvent(target);
+    cacheProgress();
+    if (!byId('settings').hidden) renderSettings();
+    renderGame();
     byId('storage-status').textContent = '';
   } catch {
-    cloudReady = false;
-    byId('storage-status').textContent = 'Online sync is not configured yet. Data remains saved on this device.';
+    if (current()) byId('storage-status').textContent = 'Online sync is unavailable. Changes are still saved on this device.';
   }
 }
 
@@ -1327,9 +1347,9 @@ function openHistoryDialog(draw, date) {
 function switchEvent(event) {
   if (spinning || !event) return;
   stopRevealSound();
-  persist();
+  localRevision++;
   openEvent(event);
-  persist();
+  cacheProgress();
   renderSettings();
   renderGame();
 }
@@ -1561,8 +1581,8 @@ byId('player-form').onsubmit = async event => {
   setPlayerSaveDisabled(true);
   saveRoster();
   clearTimeout(cloudSaveTimer);
-  const photoSaved = await saveCloudPhoto(savedPlayer);
-  const stateSaved = photoSaved ? await saveCloudState(stateSnapshot()) : false;
+  const photoSaved = await saveCloudPhoto(activeEvent, savedPlayer);
+  const stateSaved = photoSaved && await saveCloudState();
   setPlayerSaveDisabled(false);
   if (!photoSaved || !stateSaved) {
     byId('editor-status').textContent = 'Online save failed. Check the database setup and try Save player again.';
@@ -1828,9 +1848,13 @@ byId('delete-event').onclick = () => {
   if (!confirm(`Delete event ${activeEvent.name}?${details} This cannot be undone.`)) return;
   const index = events.indexOf(activeEvent);
   deletedEventIds.add(activeEvent.id);
+  dirtyEvents.delete(activeEvent.id);
+  playingEvents.delete(activeEvent.id);
   events.splice(index, 1);
   openEvent(events[Math.min(index, events.length - 1)]);
-  persist();
+  localRevision++;
+  cacheProgress();
+  scheduleCloudSave();
   renderSettings();
   renderGame();
 };
@@ -1863,6 +1887,7 @@ byId('event-form').onsubmit = event => {
   byId('event-editor').close();
   editingEvent = null;
   switchEvent(added);
+  persist();
 };
 byId('fullscreen-tab').onclick = async () => {
   if (!requireValidLicense()) return;
@@ -1912,7 +1937,12 @@ events = saved?.events?.length ? saved.events : [{
   round: saved?.round ?? null
 }];
 openEvent(events.find(event => event.id === saved?.activeEventId) ?? events[0]);
-if (saved) persist();
+needsInitialEvent = !saved;
+for (const id of saved?.pending ?? []) {
+  dirtyEvents.set(id, localRevision);
+  playingEvents.add(id);
+}
+for (const id of saved?.deleted ?? []) deletedEventIds.add(id);
 renderLicense();
 renderGame();
 if (!licenseValid()) showAdmin();
