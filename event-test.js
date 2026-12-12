@@ -4,12 +4,18 @@ const fixture = ['Binadus','JBMPD'].map(id => ({
   players:[1,2,3,4].map(i=>({id:String(i),name:id+i,excludes:[],family:''}))
 }));
 fixture[1].players[0].name='JBMPD Alexandria Longfamilynameinternational';
+for(let i=5;i<=11;i++) fixture[1].players.push({id:String(i),name:'JBMPD'+i,excludes:[],family:''});
 const baseline = JSON.stringify(fixture[0]);
 const restored=sessionStorage.getItem('mock-cloud');
 if(restored) fixture.splice(0,2,...JSON.parse(restored));
-else localStorage.setItem('gift-circle-v1',JSON.stringify({events:fixture,activeEventId:'Binadus'}));
+else {
+  const stale=structuredClone(fixture);
+  stale[1].players.splice(-2);
+  localStorage.setItem('gift-circle-v1',JSON.stringify({events:stale,activeEventId:'Binadus'}));
+}
 localStorage.setItem('ea-exchange-gift-license-v1',JSON.stringify({expires:'2099-01-01'}));
 let release, gate = new Promise(resolve=>release=resolve);
+let releaseRoster, rosterGate = new Promise(resolve=>releaseRoster=resolve);
 const writes=[];
 window.fetch=async (url,opts={})=>{
   if(url.includes('merge_app_state')){
@@ -18,7 +24,10 @@ window.fetch=async (url,opts={})=>{
     for(const item of data.events) fixture[fixture.findIndex(e=>e.id===item.id)]=item;
     return new Response('{}');
   }
-  if(url.includes('app_state')) return Response.json([{data:{events:fixture,activeEventId:'Binadus'}}]);
+  if(url.includes('app_state')){
+    if(!restored) await rosterGate;
+    return Response.json([{data:{events:fixture,activeEventId:'Binadus'}}]);
+  }
   if(url.includes('player_photos')){
     await gate;
     const key=decodeURIComponent(url).split('"')[1];
@@ -70,6 +79,13 @@ async function verify(){
   }
   await wait(50);
   choose('JBMPD');
+  check(players.length===9,'cached roster');
+  showSettings(true);
+  releaseRoster();
+  await wait(150);
+  check(players.length===11 && byId('player-count').textContent==='(11)' &&
+    ['JBMPD10','JBMPD11'].every(name=>byId('players').textContent.includes(name)),'restored roster before photos');
+  showSettings(false);
   check(mode.value==='photo','default mode');
   setMode('name');
   byId('first-player').onchange({target:{value:'1'}});

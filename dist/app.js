@@ -47,6 +47,7 @@ let editing = null;
 let editingFamily = null;
 let editingEvent = null;
 let photo = '';
+let photoChanged = false;
 let photoRequest = 0;
 let gameMessage = '';
 let firstPlayerId = '';
@@ -231,6 +232,7 @@ function persist() {
 
 async function cloudRequest(path = '', options = {}) {
   return fetch(`${cloudStateUrl}${path}`, {
+    cache: 'no-store',
     ...options,
     headers: {
       apikey: supabasePublishableKey,
@@ -317,21 +319,20 @@ async function saveCloudPhoto(event, player) {
   }
 }
 
+const editedPhotos = new WeakSet();
 async function hydrateCloudPhotos(remote, current) {
   const owners = new Map();
-  const cached = new Map();
-  for (const event of [...events, ...remote]) {
+  for (const event of remote) {
     for (const player of event.players) {
       if (!owners.has(player.id)) owners.set(player.id, new Set());
       owners.get(player.id).add(event.id);
-      if (player.photo) cached.set(photoKey(event, player), player.photo);
     }
   }
-  const entries = remote.flatMap(event => event.players.map(player => ({ event, player })));
+  const entries = [activeEvent, ...remote.filter(event => event !== activeEvent)]
+    .flatMap(event => event.players.map(player => ({ event, player })));
   for (let i = 0; i < entries.length && current(); i += 4) {
-    await Promise.all(entries.slice(i, i + 4).map(async ({ event, player }) => {
+    await Promise.allSettled(entries.slice(i, i + 4).map(async ({ event, player }) => {
       const key = photoKey(event, player);
-      player.photo = cached.get(key) || '';
       const keys = [key];
       // Old rows only identify a player. Never guess between two owners.
       if (owners.get(player.id).size === 1) keys.push(player.id);
@@ -343,8 +344,13 @@ async function hydrateCloudPhotos(remote, current) {
       const rows = await response.json();
       const row = rows.find(item => item.player_id === key) ??
         rows.find(item => item.player_id === player.id);
-      if (row) player.photo = row.photo;
+      if (row && current() && !editedPhotos.has(player)) player.photo = row.photo;
     }));
+    if (current() && !spinning && !document.querySelector('dialog[open]') &&
+        entries.slice(i, i + 4).some(item => item.event === activeEvent)) {
+      if (!byId('settings').hidden) renderPlayers();
+      if (!byId('game').hidden || !byId('number-draw').hidden) renderGame();
+    }
   }
 }
 
@@ -375,21 +381,18 @@ async function loadCloudState() {
       }
       return;
     }
-    await hydrateCloudPhotos(remote, current);
-    if (!current()) return;
-
     // Selection belongs to this browser. Only a fresh installation needs a default.
     const selected = activeEvent.id;
     const initial = needsInitialEvent && !localRevision;
     needsInitialEvent = false;
     const merged = remote.map(event => {
       const local = events.find(item => item.id === event.id);
-      if (!local || !playingEvents.has(event.id)) return event;
-      // A game can begin before the first photo download finishes.
-      for (const player of local.players) {
-        if (player.photo == null) player.photo = event.players.find(item => item.id === player.id)?.photo;
+      if (!local) return event;
+      if (playingEvents.has(event.id)) return local;
+      for (const player of event.players) {
+        player.photo ??= local.players.find(item => item.id === player.id)?.photo;
       }
-      return local;
+      return event;
     });
     for (const local of events) {
       if (!initial && (local.id === selected || playingEvents.has(local.id)) &&
@@ -402,6 +405,10 @@ async function loadCloudState() {
     if (!byId('settings').hidden) renderSettings();
     renderGame();
     byId('storage-status').textContent = '';
+    // The roster is ready. Photos can only update their own player objects.
+    const stillLoading = () => request === cloudLoadRequest && events === merged;
+    await hydrateCloudPhotos(merged, stillLoading);
+    if (stillLoading()) cacheProgress();
   } catch {
     if (current()) byId('storage-status').textContent = 'Online sync is unavailable. Changes are still saved on this device.';
   }
@@ -1387,7 +1394,8 @@ function openHistoryDialog(draw, date) {
 function switchEvent(event) {
   if (spinning || !event) return;
   stopRevealSound();
-  localRevision++;
+  // Selection is read at merge time. It doesn't invalidate the incoming roster.
+  needsInitialEvent = false;
   openEvent(event);
   cacheProgress();
   renderSettings();
@@ -1463,6 +1471,7 @@ function setPlayerSaveDisabled(disabled) {
 
 function openEditor(player = null) {
   photoRequest++;
+  photoChanged = false;
   editing = player;
   photo = player?.photo ?? '';
   byId('editor-title').textContent = player ? 'Edit player' : 'Add player';
@@ -1555,6 +1564,7 @@ byId('player-photo').onchange = async event => {
       // High-quality WebP keeps the 2048px working resolution while avoiding the very
       // large base64 PNG payloads that can make Supabase photo hydration fail.
       photo = canvas.toDataURL('image/webp', 0.96);
+      photoChanged = true;
       updatePhoto();
       byId('editor-status').textContent = round || activeEvent.numberRound ? 'Saving player changes will clear any current draws.' : '';
     } finally {
@@ -1572,6 +1582,7 @@ byId('player-photo').onchange = async event => {
 
 byId('remove-photo').onclick = () => {
   photoRequest++;
+  photoChanged = true;
   photo = '';
   byId('player-photo').value = '';
   setPlayerSaveDisabled(false);
@@ -1604,24 +1615,28 @@ byId('player-form').onsubmit = async event => {
     return;
   }
   byId('recipient-person').setCustomValidity('');
-  const details = { name, photo, family, excludes: checkedValues('exclusions'),
+  const details = { name, family, excludes: checkedValues('exclusions'),
     excludedFamilies: selectedFamilyExclusions(), manualRecipientId };
   let savedPlayer;
   if (editing) {
     Object.assign(editing, details);
-    delete editing.photoSource;
-    delete editing.photoAdjustment;
     savedPlayer = editing;
   }
   else {
     savedPlayer = { id: newId(), ...details };
     players.push(savedPlayer);
   }
+  if (photoChanged) {
+    editedPhotos.add(savedPlayer);
+    savedPlayer.photo = photo;
+    delete savedPlayer.photoSource;
+    delete savedPlayer.photoAdjustment;
+  }
   byId('editor-status').textContent = 'Saving player and photo online…';
   setPlayerSaveDisabled(true);
   saveRoster();
   clearTimeout(cloudSaveTimer);
-  const photoSaved = await saveCloudPhoto(activeEvent, savedPlayer);
+  const photoSaved = !photoChanged || await saveCloudPhoto(activeEvent, savedPlayer);
   const stateSaved = photoSaved && await saveCloudState();
   setPlayerSaveDisabled(false);
   if (!photoSaved || !stateSaved) {
