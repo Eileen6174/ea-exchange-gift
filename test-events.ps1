@@ -3,6 +3,8 @@ $dir = Join-Path $env:TEMP ("gift-test-"+[guid]::NewGuid())
 New-Item -ItemType Directory $dir | Out-Null
 $html=Get-Content dist/index.html -Raw -Encoding UTF8
 $app=Get-Content dist/app.js -Raw -Encoding UTF8
+$css=Get-Content dist/style.css -Raw -Encoding UTF8
+$html=$html.Replace('<title>',"<style>$css</style><title>")
 $test=Get-Content event-test.js -Raw -Encoding UTF8
 $html=($html -replace '<script .*?</script>|<link .*?>','').Replace('</html>',"<script>$test</script><script>$app</script><script>verify().catch(e=>document.body.innerText='FAIL '+e.stack)</script></html>")
 Set-Content (Join-Path $dir test.html) $html -Encoding UTF8

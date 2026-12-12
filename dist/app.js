@@ -176,6 +176,7 @@ function openEvent(event) {
   }
   byId('event-heading').textContent = event.name;
   byId('fullscreen-event-name').textContent = event.name;
+  byId('reveal-display').value = event.revealDisplay === 'name' ? 'name' : 'photo';
   applyTheme(event.theme);
   requestAnimationFrame(fitEventNames);
 }
@@ -517,6 +518,48 @@ function portrait(element, player, fallback = '?') {
   }
 }
 
+function fitRevealName(box) {
+  const label = box.querySelector('.reveal-name');
+  if (!label || !label.clientWidth || !label.clientHeight) return;
+  const text = label.firstElementChild;
+  // Prefer complete words. Allow breaks for a long unspaced name on small cards.
+  const max = Math.floor(Math.min(label.clientWidth * .46, label.clientHeight * .65));
+  for (const wrap of ['normal', 'anywhere']) {
+    text.style.overflowWrap = wrap;
+    let low = 1, high = max;
+    while (low < high) {
+      const size = Math.ceil((low + high) / 2);
+      text.style.fontSize = size + 'px';
+      if (text.scrollWidth <= label.clientWidth && text.scrollHeight <= label.clientHeight) low = size;
+      else high = size - 1;
+    }
+    text.style.fontSize = low + 'px';
+    if (low >= Math.min(20, max * .45)) break;
+  }
+}
+
+function revealPortrait(role, player, status, fallback) {
+  const box = byId(role + '-photo');
+  const caption = byId(role + '-name');
+  caption.textContent = player?.name ?? status;
+  const namesOnly = activeEvent.revealDisplay === 'name';
+  box.classList.toggle('name-only', namesOnly);
+  if (!namesOnly) return portrait(box, player, fallback);
+  const label = document.createElement('span');
+  label.className = 'reveal-name';
+  const text = document.createElement('span');
+  text.textContent = caption.textContent;
+  label.append(text);
+  box.replaceChildren(label);
+  fitRevealName(box);
+}
+
+const revealObserver = new ResizeObserver(entries => {
+  for (const entry of entries) fitRevealName(entry.target);
+});
+revealObserver.observe(byId('giver-photo'));
+revealObserver.observe(byId('recipient-photo'));
+
 function createDraw(first) {
   const order = findOrder(players, first);
   if (!order) return null;
@@ -573,11 +616,9 @@ function renderGame() {
   byId('count').textContent = `${count} of ${total} revealed`;
   byId('progress').max = total || 1;
   byId('progress').value = count;
-  portrait(byId('giver-photo'), giver, '★');
-  portrait(byId('recipient-photo'), recipient);
+  revealPortrait('giver', giver, 'Waiting to start', '★');
+  revealPortrait('recipient', recipient, 'Ready to reveal');
   byId('recipient-photo').classList.toggle('revealed', hasReveal);
-  byId('giver-name').textContent = giver?.name ?? 'Waiting to start';
-  byId('recipient-name').textContent = recipient?.name ?? 'Ready to reveal';
   byId('game-status').textContent = gameMessage || (completed ? 'Everyone has a gift to give and a gift to receive.' :
     recipient ? `${giver.name} gives a gift to ${recipient.name}.` :
     round ? `It’s ${giver.name}’s turn.` :
@@ -1038,8 +1079,7 @@ function spin() {
       return;
     }
     const player = possible.length > 1 ? possible[frame % possible.length] : null;
-    portrait(byId('recipient-photo'), player, frame % 2 ? '✦' : '?');
-    byId('recipient-name').textContent = player?.name ?? 'Drawing…';
+    revealPortrait('recipient', player, 'Drawing…', frame % 2 ? '✦' : '?');
     playPhotoTransition(duration - elapsed, elapsed / duration, frame);
     frame++;
     const delay = 65 + 1100 * (elapsed / duration) ** 3;
@@ -1793,6 +1833,11 @@ byId('reset-game').onclick = () => {
   if (players.length >= 2) byId('first-player').focus();
 };
 byId('event-select').onchange = event => switchEvent(events.find(item => item.id === event.target.value));
+byId('reveal-display').onchange = event => {
+  activeEvent.revealDisplay = event.target.value;
+  persist();
+  renderGame();
+};
 byId('theme-select').onchange = event => {
   applyTheme(event.target.value);
   persist();

@@ -3,6 +3,7 @@ const fixture = ['Binadus','JBMPD'].map(id => ({
   id, name:id, families:[], round:null, history:[],
   players:[1,2,3,4].map(i=>({id:String(i),name:id+i,excludes:[],family:''}))
 }));
+fixture[1].players[0].name='JBMPD Alexandria Longfamilynameinternational';
 const baseline = JSON.stringify(fixture[0]);
 const restored=sessionStorage.getItem('mock-cloud');
 if(restored) fixture.splice(0,2,...JSON.parse(restored));
@@ -30,30 +31,61 @@ async function verify(){
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const choose=id=>byId('event-select').onchange({target:{value:id}});
   const click=id=>byId(id).click();
+  const mode=byId('reveal-display');
+  function setMode(value){
+    mode.value=value;
+    mode.dispatchEvent(new Event('change'));
+  }
+  function checkCards(){
+    for(const role of ['giver','recipient']){
+      const box=byId(role+'-photo'), caption=byId(role+'-name');
+      const text=box.querySelector('.reveal-name span');
+      check(text && text.textContent===caption.textContent && !box.querySelector('img'),role+' name only');
+      check(getComputedStyle(caption).visibility==='hidden','duplicate caption');
+      check(box.clientWidth && text.scrollWidth<=box.clientWidth && text.scrollHeight<=box.clientHeight,role+' fit');
+      const card=box.getBoundingClientRect(), name=text.getBoundingClientRect();
+      check(Math.abs(card.left+card.right-name.left-name.right)<3 &&
+        Math.abs(card.top+card.bottom-name.top-name.bottom)<3,role+' centered');
+    }
+  }
   if(restored){
     release();
     await wait(500);
     check(activeEvent.id==='JBMPD' && round.revealed===2 && players[0].photo==='JBMPD:1','reload');
     check(JSON.stringify(round)===JSON.stringify(fixture[1].round),'restored assignments');
+    check(mode.value==='name','restored name mode');
+    checkCards();
+    const dimensions=()=>['giver-photo','recipient-photo'].map(id=>[byId(id).offsetWidth,byId(id).offsetHeight]).join();
+    const before=dimensions();
+    setMode('photo');
+    check(dimensions()===before,'unchanged boxes');
+    check(document.querySelectorAll('#game .portrait img').length===2,'restored photos');
+    setMode('name');
+    checkCards();
     choose('Binadus');
+    check(mode.value==='photo','independent default');
     check(round.revealed===1 && players[0].photo==='Binadus:1','independent Binadus progress');
-    document.body.innerText='PASS dashboard fullscreen refresh event switch writes reload';
+    document.body.innerText='PASS dashboard fullscreen event switch writes reload name fitting photo restoration';
     return;
   }
   await wait(50);
   choose('JBMPD');
+  check(mode.value==='photo','default mode');
+  setMode('name');
   byId('first-player').onchange({target:{value:'1'}});
   click('action');
   click('action');
   release();
   await wait(10500);
   check(activeEvent.id==='JBMPD' && round.revealed===1,'dashboard reveal');
+  checkCards();
   showFullScreen(true);
   click('stage');
   click('stage');
   await loadCloudState();
   await wait(10500);
   check(fullScreen && activeEvent.id==='JBMPD' && round.revealed===2,'fullscreen reveal');
+  checkCards();
   showFullScreen(false);
   const progress=JSON.stringify(round);
   await saveCloudState();
