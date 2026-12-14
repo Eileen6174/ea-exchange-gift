@@ -1720,42 +1720,46 @@ byId('player-import-file').onchange = async event => {
     const recipientColumn = headers.findIndex(value => value === 'gift recipient' || value === 'recipient' || value === 'recipient name');
     if (nameColumn < 0) throw new Error('Add a Name column to the first row of the worksheet.');
 
-    const knownNames = new Set(players.map(player => player.name.trim().toLowerCase()));
+    const existingByName = new Map(players.map(player => [player.name.trim().toLowerCase(), player]));
+    const spreadsheetNames = new Set();
     const imported = [];
+    const updates = [];
     let duplicates = 0;
     for (const row of rows.slice(1)) {
       const name = String(row[nameColumn] ?? '').trim();
       if (!name) continue;
       const key = name.toLowerCase();
-      if (knownNames.has(key)) {
+      if (spreadsheetNames.has(key)) {
         duplicates++;
         continue;
       }
-      knownNames.add(key);
-      imported.push({
-        id: newId(),
-        name,
+      spreadsheetNames.add(key);
+      const details = {
         gender: /^(male|m)$/i.test(String(row[genderColumn] ?? '').trim()) ? 'male' :
           /^(female|f)$/i.test(String(row[genderColumn] ?? '').trim()) ? 'female' : '',
-        photo: '',
         family: familyColumn < 0 ? '' : String(row[familyColumn] ?? '').trim(),
-        excludes: [],
-        excludedFamilies: [],
-        manualRecipientId: '',
         importRecipientName: recipientColumn < 0 ? '' : String(row[recipientColumn] ?? '').trim()
+      };
+      const existing = existingByName.get(key);
+      if (existing) updates.push({ player: existing, details });
+      else imported.push({
+        id: newId(), name, ...details, photo: '', excludes: [], excludedFamilies: [], manualRecipientId: ''
       });
     }
-    if (!imported.length) {
-      status.textContent = duplicates ? 'No players imported; all named rows were duplicates.' : 'No player names were found below the header row.';
+    const changedCount = imported.length + updates.length;
+    if (!changedCount) {
+      status.textContent = duplicates ? 'No players imported; each spreadsheet name must appear only once.' : 'No player names were found below the header row.';
       return;
     }
-    if ((round || activeEvent.numberRound) && !confirm(`Import ${imported.length} player${imported.length === 1 ? '' : 's'}? This will clear any current draws.`)) {
+    if ((round || activeEvent.numberRound) && !confirm(`Import changes for ${changedCount} player${changedCount === 1 ? '' : 's'}? This will clear any current draws.`)) {
       status.textContent = 'Import cancelled.';
       return;
     }
+    for (const { player, details } of updates) Object.assign(player, details);
+    const changedPlayers = [...updates.map(update => update.player), ...imported];
     const groups = familyGroups();
     let createdGroups = 0;
-    for (const player of imported) {
+    for (const player of changedPlayers) {
       const key = familyKey(player.family);
       if (!key) continue;
       if (groups.has(key)) {
@@ -1769,9 +1773,10 @@ byId('player-import-file').onchange = async event => {
     const recipientByName = new Map([...players, ...imported]
       .map(player => [player.name.trim().toLowerCase(), player]));
     let unmatchedRecipients = 0;
-    for (const player of imported) {
+    for (const player of changedPlayers) {
       const recipientName = player.importRecipientName;
       delete player.importRecipientName;
+      player.manualRecipientId = '';
       if (!recipientName || /^(auto|automatic|system)$/i.test(recipientName)) continue;
       const recipient = recipientByName.get(recipientName.toLowerCase());
       if (recipient && recipient.id !== player.id) player.manualRecipientId = recipient.id;
@@ -1779,9 +1784,9 @@ byId('player-import-file').onchange = async event => {
     }
     players.push(...imported);
     saveRoster();
-    status.textContent = `${imported.length} player${imported.length === 1 ? '' : 's'} imported from ${file.name}.` +
+    status.textContent = `${imported.length} player${imported.length === 1 ? '' : 's'} added and ${updates.length} player${updates.length === 1 ? '' : 's'} updated from ${file.name}.` +
       (createdGroups ? ` ${createdGroups} family group${createdGroups === 1 ? '' : 's'} created.` : '') +
-      (duplicates ? ` ${duplicates} duplicate${duplicates === 1 ? '' : 's'} skipped.` : '') +
+      (duplicates ? ` ${duplicates} repeated spreadsheet row${duplicates === 1 ? '' : 's'} skipped.` : '') +
       (unmatchedRecipients ? ` ${unmatchedRecipients} gift recipient${unmatchedRecipients === 1 ? '' : 's'} not found and left on Auto.` : '');
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : 'The spreadsheet could not be imported.';
