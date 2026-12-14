@@ -1673,14 +1673,15 @@ byId('download-player-template').onclick = () => {
   try {
     if (typeof XLSX === 'undefined') throw new Error('The Excel writer could not be loaded.');
     const workbook = XLSX.utils.book_new();
-    const playersSheet = XLSX.utils.aoa_to_sheet([['Name', 'Gender', 'Family Group']]);
-    playersSheet['!cols'] = [{ wch: 30 }, { wch: 14 }, { wch: 24 }];
+    const playersSheet = XLSX.utils.aoa_to_sheet([['Name', 'Gender', 'Family Group', 'Gift Recipient']]);
+    playersSheet['!cols'] = [{ wch: 30 }, { wch: 14 }, { wch: 24 }, { wch: 30 }];
     const instructionsSheet = XLSX.utils.aoa_to_sheet([
       ['EA Exchange Gift player import'],
       ['Column', 'Required', 'Description'],
       ['Name', 'Yes', 'A unique player name.'],
       ['Gender', 'No', 'Male or Female. Leave blank to use the neutral character.'],
       ['Family Group', 'No', 'Players in the same family group will not draw one another.'],
+      ['Gift Recipient', 'No', 'Enter another player\'s exact Name to assign them, or leave blank/enter Auto for system matching.'],
       [],
       ['Enter players on the Players worksheet. Keep the first-row column headings unchanged.']
     ]);
@@ -1716,6 +1717,7 @@ byId('player-import-file').onchange = async event => {
     const nameColumn = headers.findIndex(value => value === 'name' || value === 'player' || value === 'player name');
     const familyColumn = headers.findIndex(value => value === 'family' || value === 'family group' || value === 'group');
     const genderColumn = headers.findIndex(value => value === 'gender' || value === 'sex');
+    const recipientColumn = headers.findIndex(value => value === 'gift recipient' || value === 'recipient' || value === 'recipient name');
     if (nameColumn < 0) throw new Error('Add a Name column to the first row of the worksheet.');
 
     const knownNames = new Set(players.map(player => player.name.trim().toLowerCase()));
@@ -1739,7 +1741,8 @@ byId('player-import-file').onchange = async event => {
         family: familyColumn < 0 ? '' : String(row[familyColumn] ?? '').trim(),
         excludes: [],
         excludedFamilies: [],
-        manualRecipientId: ''
+        manualRecipientId: '',
+        importRecipientName: recipientColumn < 0 ? '' : String(row[recipientColumn] ?? '').trim()
       });
     }
     if (!imported.length) {
@@ -1763,11 +1766,23 @@ byId('player-import-file').onchange = async event => {
       }
     }
     families = [...groups.values()];
+    const recipientByName = new Map([...players, ...imported]
+      .map(player => [player.name.trim().toLowerCase(), player]));
+    let unmatchedRecipients = 0;
+    for (const player of imported) {
+      const recipientName = player.importRecipientName;
+      delete player.importRecipientName;
+      if (!recipientName || /^(auto|automatic|system)$/i.test(recipientName)) continue;
+      const recipient = recipientByName.get(recipientName.toLowerCase());
+      if (recipient && recipient.id !== player.id) player.manualRecipientId = recipient.id;
+      else unmatchedRecipients++;
+    }
     players.push(...imported);
     saveRoster();
     status.textContent = `${imported.length} player${imported.length === 1 ? '' : 's'} imported from ${file.name}.` +
       (createdGroups ? ` ${createdGroups} family group${createdGroups === 1 ? '' : 's'} created.` : '') +
-      (duplicates ? ` ${duplicates} duplicate${duplicates === 1 ? '' : 's'} skipped.` : '');
+      (duplicates ? ` ${duplicates} duplicate${duplicates === 1 ? '' : 's'} skipped.` : '') +
+      (unmatchedRecipients ? ` ${unmatchedRecipients} gift recipient${unmatchedRecipients === 1 ? '' : 's'} not found and left on Auto.` : '');
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : 'The spreadsheet could not be imported.';
   } finally {
