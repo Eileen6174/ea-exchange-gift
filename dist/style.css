@@ -259,10 +259,10 @@ progress::-webkit-progress-bar{background:#285846}progress::-webkit-progress-val
 }
 .portrait.name-only[data-character-role="recipient"] .name-character{animation-delay:-.28s}
 .portrait.name-only .reveal-name{
-  inset:auto -3% -1%;
+  inset:auto 0 0;
   height:27%;
   z-index:5;
-  padding:7% 13% 2%;
+  padding:7% 14% 3%;
   border-radius:52% 48% 12% 12%/45% 48% 8% 8%;
   background:
     radial-gradient(ellipse at 28% 2%,#fff 0 36%,transparent 37%),
@@ -274,14 +274,22 @@ progress::-webkit-progress-bar{background:#285846}progress::-webkit-progress-val
 }
 .portrait.name-only[data-character-role="giver"] .reveal-name{color:#075c38}
 .portrait.name-only[data-character-role="recipient"] .reveal-name{color:#97152b}
-.portrait.name-only .reveal-name>span{position:relative;z-index:2}
+.portrait.name-only .reveal-name>span{
+  position:relative;
+  z-index:2;
+  display:block;
+  max-width:100%;
+  max-height:100%;
+  line-height:1.02;
+}
+.portrait.name-only .reveal-name.decorations-hidden{padding-inline:8%}
 .portrait.name-only .reveal-name::before,
 .portrait.name-only .reveal-name::after{
   content:"";
   position:absolute;
   z-index:1;
-  bottom:7%;
-  width:20%;height:42%;
+  bottom:1%;
+  width:12%;height:28%;
   background:
     radial-gradient(circle at 55% 62%,#d8172f 0 12%,transparent 13%),
     radial-gradient(circle at 72% 70%,#b90f27 0 11%,transparent 12%),
@@ -289,8 +297,10 @@ progress::-webkit-progress-bar{background:#285846}progress::-webkit-progress-val
     radial-gradient(ellipse at 72% 28%,#23894b 0 26%,transparent 28%);
   filter:drop-shadow(0 1px 1px #477b);
 }
-.portrait.name-only .reveal-name::before{left:4%;transform:rotate(-13deg)}
-.portrait.name-only .reveal-name::after{right:4%;transform:scaleX(-1) rotate(-13deg)}
+.portrait.name-only .reveal-name::before{left:1%;transform:rotate(-13deg)}
+.portrait.name-only .reveal-name::after{right:1%;transform:scaleX(-1) rotate(-13deg)}
+.portrait.name-only .reveal-name.decorations-hidden::before,
+.portrait.name-only .reveal-name.decorations-hidden::after{display:none}
 .portrait.name-only .character-blink::before,
 .portrait.name-only .character-blink::after{
   content:"";

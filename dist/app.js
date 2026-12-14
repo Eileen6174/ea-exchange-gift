@@ -529,19 +529,38 @@ function fitRevealName(box) {
   const label = box.querySelector('.reveal-name');
   if (!label || !label.clientWidth || !label.clientHeight) return;
   const text = label.firstElementChild;
-  // Prefer complete words. Allow breaks for a long unspaced name on small cards.
-  const max = Math.floor(Math.min(label.clientWidth * .34, label.clientHeight * .72));
-  for (const wrap of ['normal', 'anywhere']) {
-    text.style.overflowWrap = wrap;
-    let low = 1, high = max;
-    while (low < high) {
-      const size = Math.ceil((low + high) / 2);
-      text.style.fontSize = size + 'px';
-      if (text.scrollWidth <= label.clientWidth && text.scrollHeight <= label.clientHeight) low = size;
-      else high = size - 1;
+  const fit = () => {
+    const style = getComputedStyle(label);
+    const width = label.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const height = label.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    const max = Math.max(1, Math.floor(Math.min(width * .36, height * .62)));
+    text.style.width = `${width}px`;
+    let fitted = 1;
+    for (const wrap of ['normal', 'anywhere']) {
+      text.style.overflowWrap = wrap;
+      let low = 1, high = max;
+      while (low < high) {
+        const size = Math.ceil((low + high) / 2);
+        text.style.fontSize = `${size}px`;
+        const lineHeight = parseFloat(getComputedStyle(text).lineHeight) || size;
+        const lines = Math.ceil(text.scrollHeight / lineHeight - .05);
+        if (text.scrollWidth <= width + .5 && text.scrollHeight <= height + .5 && lines <= 2) low = size;
+        else high = size - 1;
+      }
+      fitted = low;
+      text.style.fontSize = `${low}px`;
+      const lineHeight = parseFloat(getComputedStyle(text).lineHeight) || low;
+      if (Math.ceil(text.scrollHeight / lineHeight - .05) <= 2 && text.scrollWidth <= width + .5) break;
     }
-    text.style.fontSize = low + 'px';
-    if (low >= Math.min(20, max * .45)) break;
+    return { fitted, max, wrapped: text.scrollHeight > fitted * 1.35 };
+  };
+
+  label.classList.remove('decorations-hidden');
+  const result = fit();
+  // Two-line and tightly fitted names get the full snow area without corner foliage.
+  if (result.wrapped || result.fitted < result.max * .62 || Array.from(text.textContent).length > 18) {
+    label.classList.add('decorations-hidden');
+    fit();
   }
 }
 
