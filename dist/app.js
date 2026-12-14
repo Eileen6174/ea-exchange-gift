@@ -559,12 +559,9 @@ function revealPortrait(role, player, status, fallback) {
   box.classList.toggle('character-cheer', role === 'recipient' && Boolean(player) && !spinning);
   const scene = document.createElement('span');
   scene.className = 'character-scene';
-  const character = document.createElement('img');
+  const character = document.createElement('span');
   character.className = 'name-character';
-  character.src = `assets/name-only/${role}-${gender}.png`;
-  character.alt = '';
-  character.decoding = 'async';
-  character.draggable = false;
+  character.style.backgroundImage = `url("assets/name-only/${role}-${gender}-chibi-v2.png")`;
   const blink = document.createElement('span');
   blink.className = 'character-blink';
   const sparkles = document.createElement('span');

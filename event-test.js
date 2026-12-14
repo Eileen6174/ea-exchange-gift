@@ -49,9 +49,9 @@ async function verify(){
     for(const role of ['giver','recipient']){
       const box=byId(role+'-photo'), caption=byId(role+'-name');
       const text=box.querySelector('.reveal-name span');
-      const character=box.querySelector('img.name-character');
+      const character=box.querySelector('.name-character');
       check(text && text.textContent===caption.textContent && character &&
-        character.src.includes('/assets/name-only/'+role+'-'),role+' name only character');
+        character.style.backgroundImage.includes('/assets/name-only/'+role+'-'),role+' name only character');
       check(getComputedStyle(caption).visibility==='hidden','duplicate caption');
       check(box.clientWidth && text.scrollWidth<=box.clientWidth && text.scrollHeight<=box.clientHeight,role+' fit');
       const card=box.getBoundingClientRect(), name=text.getBoundingClientRect();
