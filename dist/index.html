@@ -10,10 +10,10 @@
 <link rel="icon" href="present-logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="present-logo-180.png" sizes="180x180">
 <link rel="manifest" href="app.webmanifest">
-<link rel="stylesheet" href="style.css?v=reveal-display-1">
+<link rel="stylesheet" href="style.css?v=name-only-characters-1">
 <script defer src="xlsx.full.min.js"></script>
 <script defer src="history-pdf.js"></script>
-<script defer src="app.js?v=roster-first-1"></script>
+<script defer src="app.js?v=name-only-characters-1"></script>
 <div class="snow" aria-hidden="true"></div>
 <div class="orientation-notice" role="status">
   <div class="orientation-device" aria-hidden="true"></div>
@@ -120,6 +120,13 @@
   <form id="player-form">
     <h2 id="editor-title"></h2>
     <label>Player name <input id="player-name" required maxlength="60" autocomplete="off"></label>
+    <label>Gender
+      <select id="player-gender">
+        <option value="">Not set</option>
+        <option value="male">Male</option>
+        <option value="female">Female</option>
+      </select>
+    </label>
     <label>Family group <select id="family-group"></select></label>
     <label>Gift recipient
       <select id="recipient-mode">

@@ -196,6 +196,84 @@ progress::-webkit-progress-bar{background:#285846}progress::-webkit-progress-val
 }
 /* Reserve the caption's original grid space without showing a second name. */
 .person .portrait.name-only + strong{visibility:hidden}
+
+/* Name Only mode: locally stored 3D character scene inside the unchanged portrait frame. */
+.person .portrait.name-only{
+  isolation:isolate;
+  display:block;
+  background:radial-gradient(circle at 50% 38%,#fff8d7 0,#eed39b 42%,#b77a39 100%);
+  color:#fff;
+}
+.portrait.name-only .character-scene{
+  position:absolute;
+  inset:2% 1% 21%;
+  display:block;
+  overflow:hidden;
+  border-radius:inherit;
+}
+.portrait.name-only .name-character{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  object-position:center bottom;
+  mix-blend-mode:multiply;
+  transform-origin:50% 85%;
+  animation:character-breathe 3.2s ease-in-out infinite;
+  will-change:transform;
+}
+.portrait.name-only[data-character-role="giver"] .name-character{animation-name:giver-offer}
+.portrait.name-only[data-character-role="recipient"] .name-character{animation-name:recipient-receive;animation-delay:-.16s}
+.portrait.name-only .reveal-name{
+  inset:auto 4% 3%;
+  height:17%;
+  z-index:4;
+  padding:2% 4%;
+  border-radius:10px;
+  background:linear-gradient(180deg,#13251eb8,#07110ded);
+  box-shadow:0 2px 9px #0007;
+  text-shadow:0 2px 4px #000;
+  line-height:1.02;
+}
+.portrait.name-only .character-blink::before,
+.portrait.name-only .character-blink::after{
+  content:"";
+  position:absolute;
+  z-index:3;
+  top:17%;
+  width:5%;
+  height:2px;
+  border-radius:100%;
+  background:#4b241a;
+  opacity:0;
+  animation:character-blink 4.6s infinite;
+}
+.portrait.name-only[data-character-role="giver"] .character-blink::before{left:37%}
+.portrait.name-only[data-character-role="giver"] .character-blink::after{left:44%}
+.portrait.name-only[data-character-role="recipient"] .character-blink::before{left:50%}
+.portrait.name-only[data-character-role="recipient"] .character-blink::after{left:57%}
+.portrait.name-only .character-sparkles::before,
+.portrait.name-only .character-sparkles::after{
+  content:"✦";
+  position:absolute;
+  z-index:3;
+  color:#fff4a9;
+  font-size:clamp(10px,2.4vw,25px);
+  opacity:0;
+  filter:drop-shadow(0 0 5px #ffd75b);
+}
+.portrait.name-only.character-cheer .character-sparkles::before{left:8%;top:29%;animation:reveal-sparkle 1.4s .05s ease-out 2}
+.portrait.name-only.character-cheer .character-sparkles::after{right:8%;top:13%;animation:reveal-sparkle 1.4s .42s ease-out 2}
+@keyframes giver-offer{0%,100%{transform:translate(0,0) rotate(-.4deg)}50%{transform:translate(3.2%,1%) rotate(.7deg)}}
+@keyframes recipient-receive{0%,100%{transform:translate(0,0) rotate(.4deg)}50%{transform:translate(-3.2%,-1%) rotate(-.7deg)}}
+@keyframes character-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.012)}}
+@keyframes character-blink{0%,45%,49%,100%{opacity:0}46%,48%{opacity:.9}}
+@keyframes reveal-sparkle{0%{opacity:0;transform:scale(.2) rotate(0)}45%{opacity:1}100%{opacity:0;transform:translateY(-80%) scale(1.25) rotate(100deg)}}
+@media(prefers-reduced-motion:reduce){
+  .portrait.name-only .name-character,.portrait.name-only .character-blink::before,.portrait.name-only .character-blink::after,
+  .portrait.name-only .character-sparkles::before,.portrait.name-only .character-sparkles::after{animation:none!important}
+}
 .portrait.revealed{border-color:#f9d698;box-shadow:0 0 20px #e8bc6c65}
 .gift{align-self:center;font-size:clamp(1.15rem,5vw,2.2rem);filter:drop-shadow(0 0 9px #ffcc7366)}
 .status{min-height:1.5em;color:var(--muted);margin:17px 0}

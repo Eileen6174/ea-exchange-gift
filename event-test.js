@@ -49,12 +49,14 @@ async function verify(){
     for(const role of ['giver','recipient']){
       const box=byId(role+'-photo'), caption=byId(role+'-name');
       const text=box.querySelector('.reveal-name span');
-      check(text && text.textContent===caption.textContent && !box.querySelector('img'),role+' name only');
+      const character=box.querySelector('img.name-character');
+      check(text && text.textContent===caption.textContent && character &&
+        character.src.includes('/assets/name-only/'+role+'-'),role+' name only character');
       check(getComputedStyle(caption).visibility==='hidden','duplicate caption');
       check(box.clientWidth && text.scrollWidth<=box.clientWidth && text.scrollHeight<=box.clientHeight,role+' fit');
       const card=box.getBoundingClientRect(), name=text.getBoundingClientRect();
       check(Math.abs(card.left+card.right-name.left-name.right)<3 &&
-        Math.abs(card.top+card.bottom-name.top-name.bottom)<3,role+' centered');
+        name.bottom<=card.bottom && name.top>card.top+card.height*.7,role+' name at bottom');
     }
   }
   if(restored){

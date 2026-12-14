@@ -530,7 +530,7 @@ function fitRevealName(box) {
   if (!label || !label.clientWidth || !label.clientHeight) return;
   const text = label.firstElementChild;
   // Prefer complete words. Allow breaks for a long unspaced name on small cards.
-  const max = Math.floor(Math.min(label.clientWidth * .46, label.clientHeight * .65));
+  const max = Math.floor(Math.min(label.clientWidth * .34, label.clientHeight * .72));
   for (const wrap of ['normal', 'anywhere']) {
     text.style.overflowWrap = wrap;
     let low = 1, high = max;
@@ -552,12 +552,31 @@ function revealPortrait(role, player, status, fallback) {
   const namesOnly = activeEvent.revealDisplay === 'name';
   box.classList.toggle('name-only', namesOnly);
   if (!namesOnly) return portrait(box, player, fallback);
+  const gender = player?.gender === 'male' || player?.gender === 'female' ? player.gender : 'neutral';
+  box.dataset.characterRole = role;
+  box.dataset.characterGender = gender;
+  box.classList.toggle('character-active', Boolean(player));
+  box.classList.toggle('character-cheer', role === 'recipient' && Boolean(player) && !spinning);
+  const scene = document.createElement('span');
+  scene.className = 'character-scene';
+  const character = document.createElement('img');
+  character.className = 'name-character';
+  character.src = `assets/name-only/${role}-${gender}.png`;
+  character.alt = '';
+  character.decoding = 'async';
+  character.draggable = false;
+  const blink = document.createElement('span');
+  blink.className = 'character-blink';
+  const sparkles = document.createElement('span');
+  sparkles.className = 'character-sparkles';
+  sparkles.setAttribute('aria-hidden', 'true');
+  scene.append(character, blink, sparkles);
   const label = document.createElement('span');
   label.className = 'reveal-name';
   const text = document.createElement('span');
   text.textContent = caption.textContent;
   label.append(text);
-  box.replaceChildren(label);
+  box.replaceChildren(scene, label);
   fitRevealName(box);
 }
 
@@ -1246,6 +1265,8 @@ function renderPlayers() {
     info.className = 'player-info';
     const name = document.createElement('strong');
     name.textContent = player.name;
+    const gender = document.createElement('p');
+    gender.textContent = `Gender: ${player.gender === 'male' ? 'Male' : player.gender === 'female' ? 'Female' : 'Not set'}`;
     const family = document.createElement('p');
     family.textContent = player.family ? `Family group · ${player.family}` : 'No family group';
     const recipientPreference = document.createElement('p');
@@ -1265,7 +1286,7 @@ function renderPlayers() {
       exclusions.textContent = [names.length ? `People · ${names.join(', ')}` : '',
         `Excluded groups · ${excludedGroups.join(', ')}`].filter(Boolean).join(' | ');
     }
-    info.append(name, family, recipientPreference, exclusions);
+    info.append(name, gender, family, recipientPreference, exclusions);
     const edit = document.createElement('button');
     edit.textContent = 'Edit';
     edit.setAttribute('aria-label', `Edit ${player.name}`);
@@ -1478,6 +1499,7 @@ function openEditor(player = null) {
   byId('player-form').reset();
   byId('player-name').setCustomValidity('');
   byId('player-name').value = player?.name ?? '';
+  byId('player-gender').value = player?.gender === 'male' || player?.gender === 'female' ? player.gender : '';
   const familySelect = byId('family-group');
   familySelect.replaceChildren(new Option('No family group', ''),
     ...Array.from(familyGroups(), ([key, name]) => new Option(name, key)));
@@ -1615,7 +1637,8 @@ byId('player-form').onsubmit = async event => {
     return;
   }
   byId('recipient-person').setCustomValidity('');
-  const details = { name, family, excludes: checkedValues('exclusions'),
+  const gender = ['male', 'female'].includes(byId('player-gender').value) ? byId('player-gender').value : '';
+  const details = { name, gender, family, excludes: checkedValues('exclusions'),
     excludedFamilies: selectedFamilyExclusions(), manualRecipientId };
   let savedPlayer;
   if (editing) {
@@ -1653,12 +1676,13 @@ byId('download-player-template').onclick = () => {
   try {
     if (typeof XLSX === 'undefined') throw new Error('The Excel writer could not be loaded.');
     const workbook = XLSX.utils.book_new();
-    const playersSheet = XLSX.utils.aoa_to_sheet([['Name', 'Family Group']]);
-    playersSheet['!cols'] = [{ wch: 30 }, { wch: 24 }];
+    const playersSheet = XLSX.utils.aoa_to_sheet([['Name', 'Gender', 'Family Group']]);
+    playersSheet['!cols'] = [{ wch: 30 }, { wch: 14 }, { wch: 24 }];
     const instructionsSheet = XLSX.utils.aoa_to_sheet([
       ['EA Exchange Gift player import'],
       ['Column', 'Required', 'Description'],
       ['Name', 'Yes', 'A unique player name.'],
+      ['Gender', 'No', 'Male or Female. Leave blank to use the neutral character.'],
       ['Family Group', 'No', 'Players in the same family group will not draw one another.'],
       [],
       ['Enter players on the Players worksheet. Keep the first-row column headings unchanged.']
@@ -1694,6 +1718,7 @@ byId('player-import-file').onchange = async event => {
     const headers = rows[0].map(normalizeHeader);
     const nameColumn = headers.findIndex(value => value === 'name' || value === 'player' || value === 'player name');
     const familyColumn = headers.findIndex(value => value === 'family' || value === 'family group' || value === 'group');
+    const genderColumn = headers.findIndex(value => value === 'gender' || value === 'sex');
     if (nameColumn < 0) throw new Error('Add a Name column to the first row of the worksheet.');
 
     const knownNames = new Set(players.map(player => player.name.trim().toLowerCase()));
@@ -1711,6 +1736,8 @@ byId('player-import-file').onchange = async event => {
       imported.push({
         id: newId(),
         name,
+        gender: /^(male|m)$/i.test(String(row[genderColumn] ?? '').trim()) ? 'male' :
+          /^(female|f)$/i.test(String(row[genderColumn] ?? '').trim()) ? 'female' : '',
         photo: '',
         family: familyColumn < 0 ? '' : String(row[familyColumn] ?? '').trim(),
         excludes: [],
