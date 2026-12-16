@@ -91,6 +91,12 @@
         <option value="photo">Photo &amp; Name</option>
         <option value="name">Name Only</option>
       </select>
+      <label for="recipient-reveal-duration">Gift Recipient Reveal Duration</label>
+      <select id="recipient-reveal-duration">
+        <option value="3000">3 seconds</option>
+        <option value="5000">5 seconds</option>
+        <option value="10000">10 seconds</option>
+      </select>
     </div>
     <div class="panel" id="players-panel"><div class="section-head"><h2>Players <span id="player-count"></span></h2><div class="section-actions"><button id="download-player-template">Download template</button><button id="import-players">Import Excel</button><button class="primary" id="add">Add player</button></div><input id="player-import-file" type="file" accept=".xlsx,.xls,.xlsb,.ods,.csv" hidden></div><p id="import-status" class="import-status" role="status">Download the template, enter player names, then import it here.</p><div class="scroll-list-wrap"><div id="players"></div></div></div>
     <div class="panel" id="families-panel"><div class="section-head"><h2>Family groups</h2><button class="primary compact-action" id="add-family" aria-label="Add family group">+ Group</button></div><div class="scroll-list-wrap"><div id="families"></div></div></div>

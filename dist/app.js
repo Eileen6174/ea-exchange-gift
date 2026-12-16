@@ -6,6 +6,8 @@ const audioStorageKey = 'ea-exchange-gift-audio-v1';
 const licenseStorageKey = 'ea-exchange-gift-license-v1';
 const requiredLicenseKey = 'Eileen6174';
 const numberRevealDuration = 5000;
+const defaultRecipientRevealDuration = 10000;
+const recipientRevealSlowdownDuration = 3000;
 const supabaseUrl = 'https://lewlfqhluojuocnmzvxv.supabase.co';
 const supabasePublishableKey = 'sb_publishable_5sMrFpopbLtmzveU3GEJCw_066W8Iyb';
 const cloudStateUrl = `${supabaseUrl}/rest/v1/app_state`;
@@ -178,6 +180,9 @@ function openEvent(event) {
   byId('event-heading').textContent = event.name;
   byId('fullscreen-event-name').textContent = event.name;
   byId('reveal-display').value = event.revealDisplay === 'name' ? 'name' : 'photo';
+  const revealDuration = [3000, 5000, 10000].includes(Number(event.recipientRevealDuration))
+    ? Number(event.recipientRevealDuration) : defaultRecipientRevealDuration;
+  byId('recipient-reveal-duration').value = String(revealDuration);
   applyTheme(event.theme);
   requestAnimationFrame(fitEventNames);
 }
@@ -1111,7 +1116,9 @@ function spin() {
   byId('action').textContent = 'Drawing…';
   byId('game-status').textContent = 'Drawing a recipient…';
   renderFullScreenControls();
-  const duration = 10000;
+  const duration = [3000, 5000, 10000].includes(Number(activeEvent.recipientRevealDuration))
+    ? Number(activeEvent.recipientRevealDuration) : defaultRecipientRevealDuration;
+  const fastPhaseDuration = Math.max(0, duration - recipientRevealSlowdownDuration);
   const started = performance.now();
   let frame = 0;
   function tick() {
@@ -1122,9 +1129,11 @@ function spin() {
     }
     const player = possible.length > 1 ? possible[frame % possible.length] : null;
     revealPortrait('recipient', player, 'Drawing…', frame % 2 ? '✦' : '?');
-    playPhotoTransition(duration - elapsed, elapsed / duration, frame);
+    // Keep cycling speeds fixed; only the initial fast phase changes with the setting.
+    const slowdownProgress = Math.max(0, elapsed - fastPhaseDuration) / recipientRevealSlowdownDuration;
+    playPhotoTransition(duration - elapsed, Math.min(1, slowdownProgress), frame);
     frame++;
-    const delay = 65 + 1100 * (elapsed / duration) ** 3;
+    const delay = 65 + 1100 * Math.min(1, slowdownProgress) ** 3;
     setTimeout(tick, Math.min(delay, duration - elapsed));
   }
   tick();
@@ -1915,6 +1924,10 @@ byId('reveal-display').onchange = event => {
   activeEvent.revealDisplay = event.target.value;
   persist();
   renderGame();
+};
+byId('recipient-reveal-duration').onchange = event => {
+  activeEvent.recipientRevealDuration = Number(event.target.value);
+  persist();
 };
 byId('theme-select').onchange = event => {
   applyTheme(event.target.value);
